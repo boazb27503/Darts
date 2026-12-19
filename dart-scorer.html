@@ -28,7 +28,7 @@ main{max-width:980px;margin:auto;padding:calc(10px + env(safe-area-inset-top,0px
 .pl strong{display:block;font:700 clamp(40px,13vw,68px)/.95 "Barlow Condensed",Impact,sans-serif;font-variant-numeric:tabular-nums}
 .pl small{font-size:13px}
 #players.many .pl strong{font-size:38px}
-#status{min-height:26px;margin:8px 0 4px;color:var(--ink);text-align:center}
+#status{min-height:30px;margin:8px 0 4px;color:var(--ink);text-align:center;font:600 22px/1.2 "Barlow Condensed",Impact,sans-serif}#status.count{font-size:25px;color:var(--sisal)}
 #wrap{position:relative;max-width:min(100%,58vh);margin:auto}
 #board{display:block;width:100%;aspect-ratio:1;touch-action:none;border-radius:14px}
 #view{position:absolute;right:0;top:0;min-height:44px;padding:8px 12px;font-size:15px}
@@ -95,7 +95,8 @@ label.f{display:block;margin:10px 0}.ck{display:flex;gap:10px;align-items:center
   <label class="f">Start at<select id="start"><option>501</option><option>301</option><option>701</option></select></label>
   <label class="ck"><input type="checkbox" id="dbl" checked>Finish on a double</label>
   <label class="ck"><input type="checkbox" id="beep" checked>Beep when a dart is seen</label>
-  <label class="ck"><input type="checkbox" id="voice">Call scores aloud</label>
+  <label class="ck"><input type="checkbox" id="voice" checked>Call scores and checkouts aloud</label>
+  <label class="ck"><input type="checkbox" id="auto" checked>Go to the next turn automatically</label>
   <div class="row"><button class="x">Cancel</button><button id="begin" class="go">Start game</button></div>
 </div></dialog>
 <style>
@@ -390,7 +391,7 @@ function findBoard(img){
 {
 const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const KEY='dart-camera-scorer';
-const fresh=(names=['Player 1'],start=501,dbl=true,voice=false)=>({start,dbl,voice,cur:0,first:0,win:null,darts:[],hist:[],players:names.map(name=>({name,left:start,legs:0,thrown:0,scored:0}))});
+const fresh=(names=['Player 1'],start=501,dbl=true)=>({start,dbl,cur:0,first:0,win:null,darts:[],hist:[],players:names.map(name=>({name,left:start,legs:0,thrown:0,scored:0}))});
 const FRAME='This page works with photos. Live video needs the app on its own https address.';
 let S=fresh(), cam=null, photo=null, showPhoto=false, msg='';
 // cam = {G,w,h,ref,live}. ref is the flattened picture of the empty board.
@@ -411,36 +412,66 @@ function visit(){
 }
 const SINGLES=[20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1], DBLS=[20,16,18,12,10,8,14,6,4,2,19,17,15,13,11,9,7,5,3,1];
 const THROWS=[...SINGLES.map(n=>['T'+n,3*n]),['Bull',50],['25',25],...SINGLES.map(n=>[''+n,n]),...SINGLES.map(n=>['D'+n,2*n])];
+// Fewest darts first. With three darts: big treble first, then an easy single, then a favourite double.
+const COST=t=>/^\d+$/.test(t)?(t==='25'?6:0):t==='Bull'?34:t[0]==='T'?22+({20:0,19:1,18:2,17:3,16:6}[t.slice(1)]??9):99;
+const routes={};
 function checkout(left,n,dbl){
-  if(left<=0||n<1||left>(dbl?170:180)) return null;
-  if(dbl){const d=DBLS.find(d=>d*2===left); if(d) return ['D'+d]; if(left===50) return ['Bull']}
-  else{const t=THROWS.find(t=>t[1]===left); if(t) return [t[0]]}
-  if(n===1) return null;
-  for(let k=2;k<=n;k++){
-    let best=null;
-    for(const [t,v] of THROWS){ if(v>=left) continue; const r=checkout(left-v,k-1,dbl);
-      if(r&&r.length===k-1){
-        const last=r[r.length-1],rank=last==='Bull'?30:DBLS.indexOf(+last.slice(1)),hard=/^\d+$/.test(t)?0:t[0]==='T'?4:9;
-        const c=rank+hard+(t==='Bull'?20:0); if(!best||c<best.c) best={c,p:[t,...r]};
-      }}
-    if(best) return best.p;
-  }
-  return null;
+  if(left<2-!dbl||n<1||left>(dbl?170:180)) return null;
+  const key=left+'/'+n+dbl; if(key in routes) return routes[key];
+  const last=v=>{ // best last dart for what is left
+    if(dbl) return v===50?['Bull',38]:v%2===0&&v>0&&v<=40?['D'+v/2,DBLS.indexOf(v/2)]:null;
+    const t=THROWS.find(t=>t[1]===v&&/^\d/.test(t[0]))||THROWS.find(t=>t[1]===v); return t?[t[0],COST(t[0])]:null;
+  };
+  let best=null; const put=(c,p)=>{if(!best||c<best.c)best={c,p}};
+  const one=last(left); if(one) put(0,[one[0]]);
+  const first=THROWS.filter(t=>t[0][0]!=='D');
+  if(!best&&n>1) for(const [a,v] of first){const l=last(left-v); if(l) put(COST(a)+l[1],[a,l[0]])}
+  if(!best&&n>2) for(const [a,v] of first) for(const [b,w] of first){const l=last(left-v-w); if(l) put(COST(a)+COST(b)+l[1]+(COST(b)>COST(a)?0:COST(b)<COST(a)-(b[0]==='T'?0:99)?.5:0),[a,b,l[0]])}
+  return routes[key]=best&&best.p;
 }
-function say(t){if(S.voice&&'speechSynthesis' in window)try{const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';speechSynthesis.speak(u)}catch(e){}}
+// The caller. Lines queue up, so a score is never cut off by the next one.
+let voiceReady=false;
+function say(t){if(S.call===false||!t||!('speechSynthesis' in window))return;try{const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';u.rate=1.02;speechSynthesis.speak(u)}catch(e){}}
+addEventListener('click',()=>{if(voiceReady||!('speechSynthesis' in window))return;voiceReady=true;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}},true); // iPhone allows speech only after a tap
+const spoken=t=>t==='Bull'?'bullseye':t.replace(/^T/,'treble ').replace(/^D/,'double ');
+const route=c=>c.map(spoken).join(', ');
+let called='';
+function callVisit(){const v=visit();called=JSON.stringify(S.darts.map(d=>[d.x,d.y]));say(v.bust?'Bust. No score.':v.won?`${v.total}. Game shot!`:v.total===180?'One hundred and eighty!':v.total?`You scored ${v.total}.`:'No score.')}
+function callDart(d){
+  say(spoken(scoreAt(d.x,d.y).t));const v=visit();
+  if(v.over)callVisit();else{const c=checkout(v.left,3-S.darts.length,S.dbl);if(c)say(`${v.left} left. ${route(c)}.`)}
+}
+function callTurn(){const p=S.players[S.cur],c=checkout(p.left,3,S.dbl);if(c)say(`${S.players.length>1?p.name+', you':'You'} require ${p.left}. ${route(c)}.`);else if(S.players.length>1)say(`${p.name} to throw.`)}
 function commit(){
   if(S.win!==null){nextLeg();return}
   const v=visit(), p=S.players[S.cur], before=JSON.stringify({...S,hist:[]});
+  if(called!==JSON.stringify(S.darts.map(d=>[d.x,d.y])))callVisit();
+  called='';
   S.hist.push(before); if(S.hist.length>60) S.hist.shift();
   p.thrown+=v.bust?3:v.won?v.n:3; if(!v.bust) p.scored+=v.total; p.left=v.left;
-  if(v.won){p.legs++;S.win=S.cur;msg=p.name+' wins the leg';say('Game shot. '+p.name)}
-  else{msg=p.name+(v.bust?' is bust':' scored '+v.total);say(v.bust?'Bust':v.total?String(v.total):'No score');S.cur=(S.cur+1)%S.players.length}
+  if(v.won){p.legs++;S.win=S.cur;msg=p.name+' wins the leg';if(S.players.length>1)say(p.name+' wins the leg.')}
+  else{msg=p.name+(v.bust?' is bust':' scored '+v.total);S.cur=(S.cur+1)%S.players.length;callTurn()}
   S.darts=[]; photo=null; showPhoto=false; draw();
 }
-function nextLeg(){S.first=(S.first+1)%S.players.length;S.cur=S.first;S.win=null;S.darts=[];S.players.forEach(p=>p.left=S.start);msg='';draw()}
+function enter(){const w=S.win!==null;commit();if(live.on&&!w)live.phase=live.clear?'throw':'pull'}
+// Next turn by itself: 5 seconds without a touch after the last dart, then a 3 second countdown
+const WAIT=5000,COUNT=3000,next={key:'',t:0,shown:0};
+function nextTick(){
+  const on=S.auto!==false&&S.win===null&&S.darts.length&&!drag&&!document.hidden&&!document.querySelector('dialog[open]')&&visit().over,now=performance.now();
+  const key=on?JSON.stringify(S.darts):'';
+  if(key!==next.key){next.key=key;next.t=now}
+  const left=on?Math.ceil((WAIT+COUNT-(now-next.t))/1000):9;
+  if(on&&left<=0){next.key='';next.shown=0;$('status').className='';enter();return}
+  if(left<=COUNT/1000){
+    if(next.shown!==left){next.shown=left;beep(1,600)}
+    $('status').className='count';$('status').textContent=`Next turn in ${left}, tap to wait`;
+  }else if(next.shown){next.shown=0;$('status').className='';draw()}
+}
+addEventListener('pointerdown',()=>{next.t=performance.now()},true);
+function nextLeg(){S.first=(S.first+1)%S.players.length;S.cur=S.first;S.win=null;S.darts=[];S.players.forEach(p=>p.left=S.start);msg='';if(S.players.length>1)say(S.players[S.cur].name+' to throw first. Game on!');else say('Game on!');draw()}
 function undo(){
   if(S.darts.length){S.darts=[];photo=null;msg='Darts cleared'}
-  else if(S.hist.length){const h=S.hist,o=JSON.parse(h.pop());o.hist=h;o.voice=S.voice;o.beep=S.beep;o.darts.forEach(d=>delete d.auto);S=o;msg='Last visit restored. Correct it and enter again.'}
+  else if(S.hist.length){const h=S.hist,o=JSON.parse(h.pop());o.hist=h;o.call=S.call;o.auto=S.auto;o.beep=S.beep;o.darts.forEach(d=>delete d.auto);S=o;msg='Last visit restored. Correct it and enter again.'}
   if(live.on&&live.phase==='throw'&&!S.darts.length) live.base=null;
   draw();
 }
@@ -534,7 +565,7 @@ cv.onpointermove=e=>{if(!drag||!S.darts[drag.i])return;const [x,y]=pos(e);S.dart
 cv.onpointerup=cv.onpointercancel=()=>{drag=null};
 $('darts').onclick=e=>{const b=e.target.closest('[data-i]');if(b)openFix(+b.dataset.i)};
 $('miss').onclick=()=>{S.darts.push({x:0,y:1.2});msg='';draw()};
-$('enter').onclick=()=>{const w=S.win!==null;commit();if(live.on&&!w)live.phase=live.clear?'throw':'pull'};
+$('enter').onclick=enter;
 $('undo').onclick=undo; $('view').onclick=()=>{showPhoto=!showPhoto;draw()};
 
 /* ---- pictures ---- */
@@ -726,7 +757,7 @@ function look(img){
   if(!D.darts.length) return;
   if(visit().over) return;
   const {x,y,sure}=D.darts[0];S.darts.push({x,y,sure,auto:1});beep(1,sure===false?440:880);live.base=cur;photo=toCanvas(cur);msg='';
-  say(scoreAt(x,y).t.replace(/^T/,'Treble ').replace(/^D/,'Double '));
+  callDart(S.darts[S.darts.length-1]);
   if(visit().over){live.phase='pull';live.note='Pull your darts'}
   draw();
 }
@@ -738,14 +769,15 @@ $('camBtn').onclick=()=>{if(live.on){stopCam();msg='Camera stopped';draw();retur
 $('back').onclick=()=>{if(calLive&&stream)return aim();$('s1').hidden=false;$('s2').hidden=true};
 $('camDlg').addEventListener('close',()=>{aiming=false;if(stream&&!live.on)stopCam()});
 document.querySelectorAll('.x').forEach(b=>b.onclick=()=>b.closest('dialog').close());
-$('newBtn').onclick=()=>{[0,1,2,3].forEach(i=>$('n'+i).value=S.players[i]?S.players[i].name:'');$('start').value=S.start;$('dbl').checked=S.dbl;$('voice').checked=S.voice;$('beep').checked=S.beep!==false;$('gameDlg').showModal()};
+$('newBtn').onclick=()=>{[0,1,2,3].forEach(i=>$('n'+i).value=S.players[i]?S.players[i].name:'');$('start').value=S.start;$('dbl').checked=S.dbl;$('voice').checked=S.call!==false;$('auto').checked=S.auto!==false;$('beep').checked=S.beep!==false;$('gameDlg').showModal()};
 $('begin').onclick=()=>{
   let n=[0,1,2,3].map(i=>$('n'+i).value.trim()).filter(Boolean);if(!n.length)n=['Player 1'];
-  S=fresh(n,+$('start').value,$('dbl').checked,$('voice').checked);S.beep=$('beep').checked;photo=null;showPhoto=false;msg='';if(live.on)live.phase=live.clear?'throw':'pull';
-  $('gameDlg').close();say('Game on');draw();
+  S=fresh(n,+$('start').value,$('dbl').checked);S.call=$('voice').checked;S.auto=$('auto').checked;S.beep=$('beep').checked;photo=null;showPhoto=false;msg='';if(live.on)live.phase=live.clear?'throw':'pull';
+  $('gameDlg').close();say('Game on!');draw();
 };
 const ro=new ResizeObserver(()=>drawBoard());ro.observe(cv);
 if(document.fonts)document.fonts.ready.then(()=>{faceW=0;drawBoard()});
+setInterval(nextTick,200);
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>S);
 const boot=d=>{if(valid(d))S=d;draw()};
