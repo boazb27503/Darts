@@ -278,14 +278,14 @@ function detect(ref,cur,G,max=3,occ=null){
   };
   function meet(ox,oy,ux,uy,B,end){
     const all=[],back=Math.atan2(-uy,-ux);
-    let reach=B+62; if(occ) for(let t=end;t<end+110;t++){const q=Math.round(oy+uy*t)*n+Math.round(ox+ux*t); if(q>0&&q<N&&occ[q]) reach=Math.max(reach,t+45)}
+    let room=Math.max(26,.24*B); let reach=B+62; if(occ) for(let t=end;t<end+110;t++){const q=Math.round(oy+uy*t)*n+Math.round(ox+ux*t); if(q>0&&q<N&&occ[q]){reach=Math.max(reach,t+45);room=reach-B}}
     for(let s=Math.max(4,B-2);s<reach;s+=1.5){
       const x0=ox+ux*s+.0,y0=oy+uy*s;
       for(let a=0;a<360;a+=3){
         const A=a*Math.PI/180; let off=Math.abs(Math.atan2(Math.sin(A-back),Math.cos(A-back))); if(off<.44||off>2.79) continue; // along the dart itself: no information
         const c=Math.cos(A),d=Math.sin(A); let v=0,k=0,run=0;
         for(let r=5;r<74;r+=3){const z=dark(x0+c*r,y0+d*r); if(z<0){v+=.25;k++;continue} v+=z?1:-1.2;k++; if(!z&&++run>5)break}
-        if(k>9) all.push([v/23,s,a]);
+        if(k>9) all.push([v/23-Math.max(0,s-B-room)*.012,s,a]);
       }
     }
     if(!all.length) return null; all.sort((p,q)=>q[0]-p[0]); const top=all[0]; if(top[0]<.62) return null;
@@ -355,7 +355,15 @@ function detect(ref,cur,G,max=3,occ=null){
     if(hit&&seenPoint&&hit.s>end+6&&[3,4,5,6,7,8].filter(z=>lit(end+z)).length>3) hit=null;
     if(hit){if(Math.abs(hit.s-tip)>2.5)tip=hit.s; sure=hit.q>.8}
     if(!hit&&[2,3,4,5,6,7,8].filter(z=>!lit(tip+z)).length>3) sure=false; // ends on black: the last bit may be invisible
-    const X=ox+ux*(tip-.5)+.5,Y=oy+uy*(tip-.5)+.5; end=Math.max(end,tip);
+    // Last step: weigh the real change in brightness around the point to centre on it and find where it stops
+    const change=(x,y)=>{const a=x|0,b=y|0,f=x-a,g=y-b; if(a<1||b<1||a>=n-2||b>=n-2)return 0; let v=0;
+      for(const [i,j,w] of [[0,0,(1-f)*(1-g)],[1,0,f*(1-g)],[0,1,(1-f)*g],[1,1,f*g]]){const p=((b+j)*n+a+i)*4; v+=w*(Math.abs(C[p]*gain[0]-R[p])+Math.abs(C[p+1]*gain[1]-R[p+1])+Math.abs(C[p+2]*gain[2]-R[p+2]))} return Math.max(0,v/3-9)};
+    const row=(t,o)=>{let w=0,m=0; for(let d=-4;d<=4;d+=.5){const v=change(ox+ux*t-uy*(d+o),oy+uy*t+ux*(d+o)); w+=v;m+=v*d} return [w,m]};
+    let shift=0;
+    for(let it=0;it<3;it++){let w=0,m=0; for(let t=tip-9;t<=tip-1;t++){const [a,b]=row(t,shift); w+=a;m+=b} if(w<150)break; shift=Math.max(-5,Math.min(5,shift+m/w))}
+    let stopAt=tip; const body=[];for(let t=tip-9;t<tip-2;t++)body.push(row(t,shift)[0]); const plateau=body.sort((a,b)=>a-b)[3];
+    if(plateau>60&&row(tip+5,shift)[0]<.25*plateau){for(let t=tip+4;t>tip-6;t-=.25)if(row(t,shift)[0]>.5*plateau){stopAt=t+.5;break}}
+    const X=ox+ux*(stopAt-.9)-uy*shift+.5,Y=oy+uy*(stopAt-.9)+ux*shift+.5; end=Math.max(end,tip);
     darts.push({x:X*px-SPAN,y:Y*px-SPAN,size:main.length,sure});
     // Remove this dart, then look for the next one
     for(const q of pts){const x=q%n-ox,y=(q/n|0)-oy,t=x*ux+y*uy,d=Math.abs(x*uy-y*ux); if(t>-60&&t<end+8&&d<(t<end*.35?30:8)) left[q]=0}
@@ -430,22 +438,23 @@ function findBoard(img){
 }
 
 function lookAt({img,G,empty,base,full}){
-  const g0=register(empty,img,G,1.12,[[220,12],[440,9]]); if(g0)G=g0; // a leaning phone creeps, so line up every time
+  const G1=G,g0=register(empty,img,G,1.12,[[220,12],[440,9]]); if(g0)G=g0; // a leaning phone creeps, so line up every time
   let cur=warp(img,G,SZ),E=detect(empty,cur,G,0);
   if(E.area>50000){ // someone in view, or a knocked phone
     const F=findBoard(img),g=F&&(register(empty,img,F.G)||F.G);
     if(g){const c2=warp(img,g,SZ),e2=detect(empty,c2,g,0); if(e2.area<E.area*.5){G=g;cur=c2;E=e2}}
-    if(E.area>50000) return {lost:true,found:!!F,G};
+    if(E.area>50000) return {lost:true,found:!!F,G:g||G1}; // never keep an alignment that did not fit
   }
   let still=0; if(full) for(let i=0;i<full.length;i++) if(full[i]&&E.mask[i]) still++;
   const D=detect(base,cur,G,1,full); let gone=0; for(let i=0;i<D.mask.length;i++) if(D.mask[i]&&!E.mask[i]) gone++;
-  return {G,cur,area:E.area,mask:E.mask,still,D:{area:D.area,dart:D.darts[0]||null,gone}};
+  const left=E.area>=200&&detect(empty,cur,G,1).darts[0]||null; // does anything that looks like a dart differ from the empty board?
+  return {G,cur,area:E.area,mask:E.mask,still,left,D:{area:D.area,dart:D.darts[0]||null,gone}};
 }
 </script>
 <script>
 {
 const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const VERSION=6, KEY='dart-camera-scorer';
+const VERSION=7, KEY='dart-camera-scorer';
 const fresh=(names=['Player 1'],start=501,dbl=true)=>({start,dbl,cur:0,first:0,win:null,darts:[],hist:[],players:names.map(name=>({name,left:start,legs:0,thrown:0,scored:0}))});
 const FRAME='This page works with photos. Live video needs the app on its own https address.';
 let S=fresh(), cam=null, photo=null, showPhoto=false, msg='';
@@ -575,6 +584,7 @@ let frozen=null,shot=null,lastTurn=null;
 function capture(){const c=document.createElement('canvas');c.width=c.height=cv.width;const keep=cx;cx=c.getContext('2d');drawLive(c.width);cx=keep;return {img:c,crop:{...crop},G:cam.G}}
 function freeze(){
   if(frozen)frozen=null;
+  else if(S.darts.length&&shot)frozen=shot; // the picture in which the last dart was scored, before anyone touched the phone
   else if(S.darts.length||!lastTurn)frozen=capture();
   else frozen=lastTurn;
   if(!frozen){live.due=true;live.prev=null;live.quiet=0}
@@ -602,7 +612,7 @@ function drawBoard(){
   else if(showPhoto&&photo){cx.drawImage(photo,0,0,w,w);cx.save();cx.translate(w/2,w/2);wires(cx,w/2/SPAN/MM,'rgba(80,255,190,.65)',Math.max(1,w/700));cx.restore()}
   else cx.drawImage(face,0,0);
   const r=w*.024;
-  (lv&&frozen&&frozen.darts||S.darts).forEach((d,i)=>{const [x,y]=toView(d.x,d.y,w);
+  (lv&&frozen&&frozen.darts||(lv&&!frozen&&live.lost?[]:S.darts)).forEach((d,i)=>{const [x,y]=toView(d.x,d.y,w);
     if(lv){ // thin ring with an open middle, so the tip stays visible
       for(const [c,l] of [['#000',r*.34],[check(d)?'#ffd447':'#50ffbe',r*.18]]){cx.strokeStyle=c;cx.lineWidth=l;cx.beginPath();cx.arc(x,y,r*.8,0,7);cx.stroke()}
       const tx=x+r*1.9,ty=y+r*1.7;cx.fillStyle='#1257c9';cx.beginPath();cx.arc(tx,ty,r*.8,0,7);cx.fill();cx.fillStyle='#fff';cx.font=`700 ${r*1.3}px "Barlow Condensed",Impact,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(i+1,tx,ty);return}
@@ -656,11 +666,17 @@ $('undo').onclick=()=>{undo();if(live.on)live.phase=visit().over||!live.clear&&!
 
 /* ---- heavy work on a second thread ---- */
 let worker=null,jobs={},jobId=0;
-try{worker=new Worker(URL.createObjectURL(new Blob([$('core').textContent+'\nonmessage=e=>{const {id,fn,arg}=e.data;let r=null,err=null;try{r=({findBoard,lookAt})[fn](arg)}catch(x){err=String(x)}postMessage({id,r,err})}'],{type:'text/javascript'})));
+function hire(){
+try{worker=new Worker(URL.createObjectURL(new Blob([$('core').textContent+'\nonmessage=e=>{const {id,fn,arg}=e.data;let r=null,err=null;try{r=({findBoard,lookAt})[fn](arg)}catch(x){err=String(x)}postMessage({id,r,err},r&&r.cur?[r.cur.data.buffer,r.mask.buffer]:[])}'],{type:'text/javascript'})));
   worker.onmessage=e=>{const j=jobs[e.data.id];delete jobs[e.data.id];if(j)e.data.err?j[1](new Error(e.data.err)):j[0](e.data.r)};
   worker.onerror=()=>{worker=null;for(const k in jobs)jobs[k][1](new Error('worker'));jobs={}};
 }catch(e){worker=null}
-const heavy=(fn,arg)=>worker?new Promise((ok,no)=>{jobs[++jobId]=[ok,no];worker.postMessage({id:jobId,fn,arg})}):new Promise(r=>setTimeout(()=>r(({findBoard,lookAt})[fn](arg)),0));
+}
+hire();
+// A phone that runs low on memory can silently kill the second thread. Then start a new one instead of waiting forever.
+const heavy=(fn,arg)=>worker?new Promise((ok,no)=>{
+    const id=++jobId,t=setTimeout(()=>{if(!jobs[id])return;jobs={};try{worker.terminate()}catch(e){}hire();no(new Error('restarted'))},12000);
+    jobs[id]=[v=>{clearTimeout(t);ok(v)},e=>{clearTimeout(t);no(e)}];worker.postMessage({id,fn,arg},fn==='lookAt'?[arg.img.data.buffer]:[])}):new Promise(r=>setTimeout(()=>r(({findBoard,lookAt})[fn](arg)),0));
 
 /* ---- pictures ---- */
 const work=document.createElement('canvas'),wx=work.getContext('2d',{willReadFrequently:true});
@@ -838,17 +854,23 @@ async function look(){
   try{
     const img=grab(vid,vid.videoWidth,vid.videoHeight,1920),r=await heavy('lookAt',{img,G:cam.G,empty:live.empty,base:live.base,full:live.full});
     if(live.on&&live.run===run){if(frozen)live.due=true;else seen(r)}
-  }catch(e){console.error(e)}
+  }catch(e){live.due=true}
   live.busy=false;
 }
 // The board is empty: remember how it looks now and wait for the next dart
-function ready(cur){live.phase='throw';live.empty=live.base=cur;live.full=null;live.clear=true;live.note='Throw when ready';msg='';draw()}
+function ready(cur){live.phase='throw';live.empty=live.base=cur;live.full=null;live.clear=true;live.wait=0;live.pend=null;live.odd=0;live.note='Throw when ready';msg='';draw()}
 function seen(r){
   cam.G=r.G;live.lost=!!r.lost;
   if(r.lost){live.note=r.found?'Waiting for a clear view':'Board not in view. Lean the phone back so it sees the whole board.';msg='';if(!S.darts.length)draw();else $('status').textContent=live.note;return}
   // Empty when hardly anything differs, or when the places where the darts were look normal again.
   // The second test still works when the light has changed during the turn.
-  const clear=live.clear=r.area<200||!!live.full&&r.still<Math.max(80,.12*live.fullN);
+  // An arm in view is neither: wait until it has gone, or it would count as a dart when it leaves.
+  const gone=r.area<200||!!live.full&&r.still<Math.max(80,.12*live.fullN);
+  let clear=gone&&(r.area<1200||!r.left||++live.wait>3);
+  // Darts were pulled and the next one landed before the app saw the empty board
+  const fresh=live.phase==='pull'&&!S.darts.length&&S.win===null&&live.full&&r.left&&r.area<14000&&r.still<.12*r.area&&r.still<.12*live.fullN;
+  if(fresh){const e=live.empty;ready(e);live.due=true;return}
+  live.clear=clear;
   if(live.phase==='pull'&&S.darts.length&&!visit().over) live.phase='throw'; // a dart was removed by hand
   if(live.phase==='pull'){
     if(clear){if(S.win===null&&S.darts.length)commit();beep(1,1200);ready(r.cur)}
@@ -858,18 +880,31 @@ function seen(r){
   if(clear&&(S.darts.length||r.area<200)){if(S.darts.some(d=>d.auto))commit();const m=msg;ready(r.cur);msg=m;draw();return}
   if(S.win!==null) return;
   const D=r.D;
+  if(D.area>14000) return; // an arm or a person, not a dart
   if(!D.dart||D.area<130){ // no dart: slow change of light
-    if(D.area<1500){live.base=r.cur;if(!S.darts.length)live.empty=r.cur}
+    if(D.area<1500||++live.odd>3){live.odd=0;live.base=r.cur;if(!S.darts.length)live.empty=r.cur}
     return;
   }
   if(S.darts.length&&D.gone>D.area*.65){live.phase='pull';return} // darts are coming out
   if(visit().over) return;
-  const {x,y,sure}=D.dart;S.darts.push({x,y,sure,auto:1});live.base=r.cur;live.full=r.mask;live.fullN=r.mask.reduce((a,b)=>a+b,0);live.clear=false;msg='';
+  const {x,y,sure}=D.dart;
+  // Outside the scoring area: look twice before calling it a miss
+  if(Math.hypot(x,y)>1){const q=live.pend;live.pend={x,y};if(!q||Math.hypot(q.x-x,q.y-y)>.05){live.due=true;live.quiet=0;return}}
+  live.pend=null;live.odd=0;
+  S.darts.push({x,y,sure,auto:1});live.base=r.cur;live.full=r.mask;live.fullN=r.mask.reduce((a,b)=>a+b,0);live.clear=false;msg='';
   shot=capture();
   beep(1,sure===false?440:880);callDart(S.darts[S.darts.length-1]);
   if(visit().over){live.phase='pull';live.note='Pull your darts'}
   draw();
 }
+// Restart a camera that has stalled, for example after a call or when the phone saves power
+setInterval(()=>{
+  if(!live.on||document.hidden||live.fixing)return;const tr=stream&&stream.getVideoTracks()[0],t=vid.currentTime;
+  live.stall=t===live.time||!tr||tr.readyState==='ended'?(live.stall||0)+1:0;live.time=t;
+  if(live.stall===1)vid.play().catch(()=>{});
+  if(live.stall>=3){live.fixing=true;live.stall=0;const pick=tr&&tr.getSettings&&tr.getSettings().deviceId;if(stream)stream.getTracks().forEach(x=>x.stop());
+    startCam(pick?{deviceId:{exact:pick}}:undefined).then(()=>{live.due=true;live.prev=null}).catch(()=>{stopCam();msg='The camera stopped. Press Set up camera to continue. Your score is kept.';draw()}).finally(()=>{live.fixing=false})}
+},2000);
 function film(){if(!live.on)return;if(!document.hidden&&!$('camDlg').open)drawBoard();setTimeout(()=>requestAnimationFrame(film),25)}
 
 /* ---- dialogs ---- */
