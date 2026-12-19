@@ -52,7 +52,7 @@ main{max-width:980px;margin:auto;padding:calc(10px + env(safe-area-inset-top,0px
 dialog{width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:calc(14px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px));background:var(--bg);color:var(--ink);overflow:auto}
 dialog>div{max-width:720px;margin:auto}
 dialog p{margin:8px 0;max-width:62ch}
-#cal{display:block;width:100%;touch-action:none;border-radius:10px;background:var(--deep)}
+#cal{display:block;width:auto;height:auto;max-width:100%;max-height:max(200px,calc(100vh - 300px));max-height:max(200px,calc(100dvh - 300px));margin:auto;touch-action:none;border-radius:10px;background:var(--deep)}
 #rig{display:block;width:100%;max-width:440px;margin:14px auto}
 .names{display:grid;gap:8px;margin:14px 0}
 label.f{display:block;margin:10px 0}.ck{display:flex;gap:10px;align-items:center;min-height:44px}.ck input{width:24px;height:24px;accent-color:var(--red)}
@@ -75,12 +75,13 @@ label.f{display:block;margin:10px 0}.ck{display:flex;gap:10px;align-items:center
     <div class="row"><button class="x">Close</button></div>
   </section>
   <section id="s2" hidden>
-    <h2>Line up the wires</h2>
-    <p>Drag each point to the outer wire of the double ring, on the line between the two numbers shown. Roughly right is enough, then press Snap.</p>
+    <h2 id="calH">Line up the wires</h2>
+    <p id="calP">Drag each point to the outer wire of the double ring, on the line between the two numbers shown. Roughly right is enough, then press Snap.</p>
     <canvas id="cal"></canvas>
     <p id="calMsg" role="status"></p>
-    <div class="row"><button id="snap" class="go">Snap to wires</button><button id="calOk">Use this</button></div>
-    <div class="row"><button id="rot">Turn a quarter</button><button id="back">New picture</button></div>
+    <div class="row" id="aimRow" hidden><button id="freeze" class="go">Freeze picture</button><button class="x">Close</button></div>
+    <div id="lineRows"><div class="row"><button id="snap" class="go">Snap to wires</button><button id="calOk">Use this</button></div>
+    <div class="row"><button id="rot">Turn a quarter</button><button id="back">New picture</button><button class="x">Close</button></div></div>
   </section>
 </div></dialog>
 <dialog id="gameDlg"><div>
@@ -91,7 +92,7 @@ label.f{display:block;margin:10px 0}.ck{display:flex;gap:10px;align-items:center
   <label class="ck"><input type="checkbox" id="voice">Call scores aloud</label>
   <div class="row"><button class="x">Cancel</button><button id="begin" class="go">Start game</button></div>
 </div></dialog>
-<video id="vid" playsinline muted autoplay></video>
+<video id="vid" playsinline muted></video>
 <script>
 // Vision core. Board coordinates: unit = outer double wire (170 mm), origin = bull, y down.
 const ORDER=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5], MM=170, SPAN=1.4, SZ=704;
@@ -431,10 +432,27 @@ const later=f=>new Promise(r=>setTimeout(()=>r(f()),40));
 /* ---- alignment ---- */
 let still=null,pts=[],calLive=false,stillC=null,hold=null;
 const LBL=['20 | 1','6 | 10','3 | 19','11 | 14'], cc=$('cal'),cq=cc.getContext('2d');
+const LINE=$('calP').textContent;
+let aiming=false;
+function stage(aim){
+  aiming=aim;$('s1').hidden=true;$('s2').hidden=false;$('aimRow').hidden=!aim;$('lineRows').hidden=aim;$('calMsg').textContent='';$('camDlg').scrollTop=0;
+  $('calH').textContent=aim?'Aim the camera':'Line up the wires';
+  $('calP').textContent=aim?'Put the phone in its stand. Get the whole board and the numbers in view, with no darts in it. Then freeze the picture.':LINE+' Do not move the phone from now on.';
+}
+function aim(){
+  stage(true);hold=null;
+  const f=()=>{
+    if(!aiming||!$('camDlg').open||!stream)return;
+    if(vid.paused)vid.play().catch(()=>{});
+    if(vid.videoWidth){const k=Math.min(1,960/Math.max(vid.videoWidth,vid.videoHeight)),w=Math.round(vid.videoWidth*k),h=Math.round(vid.videoHeight*k);if(cc.width!==w||cc.height!==h){cc.width=w;cc.height=h}cq.drawImage(vid,0,0,w,h)}
+    requestAnimationFrame(f);
+  };f();
+}
+$('freeze').onclick=()=>{if(vid.videoWidth)openCal(grab(vid,vid.videoWidth,vid.videoHeight,1280),true)};
 function openCal(img,isLive){
   still=img;stillC=toCanvas(img);calLive=isLive;const r=Math.min(img.width,img.height)*.38;
   pts=cam&&cam.w===img.width&&cam.h===img.height?CAL.map(p=>apply(cam.G,...p)):CAL.map(([x,y])=>[img.width/2+x*r,img.height/2+y*r]);
-  $('s1').hidden=true;$('s2').hidden=false;$('calMsg').textContent='';$('camDlg').scrollTop=0;drawCal();
+  stage(false);drawCal();
 }
 function drawCal(){
   const w=still.width,h=still.height,f=w/(cc.clientWidth||360);cc.width=w;cc.height=h;cq.drawImage(stillC,0,0);
@@ -454,9 +472,9 @@ function drawCal(){
   }
 }
 const cp=e=>{const r=cc.getBoundingClientRect();return [(e.clientX-r.left)/r.width*still.width,(e.clientY-r.top)/r.height*still.height]};
-cc.onpointerdown=e=>{const p=cp(e);let m=1e9,b=0;pts.forEach((q,i)=>{const d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<m){m=d;b=i}});hold={i:b,p,o:pts[b]};cc.setPointerCapture(e.pointerId);drawCal()};
+cc.onpointerdown=e=>{if(aiming)return;const p=cp(e);let m=1e9,b=0;pts.forEach((q,i)=>{const d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<m){m=d;b=i}});hold={i:b,p,o:pts[b]};cc.setPointerCapture(e.pointerId);drawCal()};
 cc.onpointermove=e=>{if(!hold)return;const p=cp(e);pts[hold.i]=[hold.o[0]+p[0]-hold.p[0],hold.o[1]+p[1]-hold.p[1]];drawCal()};
-cc.onpointerup=cc.onpointercancel=()=>{hold=null;drawCal()};
+cc.onpointerup=cc.onpointercancel=()=>{if(aiming)return;hold=null;drawCal()};
 $('rot').onclick=()=>{pts=[pts[3],pts[0],pts[1],pts[2]];drawCal()};
 let tpl=null;
 $('snap').onclick=async()=>{
@@ -507,7 +525,7 @@ const keepAwake=async()=>{try{lock=await navigator.wakeLock.request('screen')}ca
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&live.on){keepAwake();vid.play().catch(()=>{})}});
 $('liveBtn').onclick=async()=>{
   $('camMsg').textContent='Opening the camera';
-  try{if(!stream)await startCam();$('camMsg').textContent='';openCal(grab(vid,vid.videoWidth,vid.videoHeight,1280),true)}
+  try{if(!stream)await startCam();$('camMsg').textContent='';aim()}
   catch(e){stopCam();
     $('camMsg').textContent=framed||e.message==='blocked'?'Live video is blocked on this page. Use a photo here, or open the app from its own https address.':'No camera access. Allow the camera for this site in your browser settings, then try again.'}
 };
@@ -558,8 +576,8 @@ function look(img){
 let framed=true;try{framed=self!==top}catch(e){}
 if(framed){$('liveBtn').parentNode.hidden=true;$('emptyLbl').classList.add('go');$('camMsg').textContent=FRAME}
 $('camBtn').onclick=()=>{if(live.on){stopCam();msg='Camera stopped';draw();return}$('s1').hidden=false;$('s2').hidden=true;$('camMsg').textContent=framed?FRAME:'';$('camDlg').showModal()};
-$('back').onclick=()=>{$('s1').hidden=false;$('s2').hidden=true};
-$('camDlg').addEventListener('close',()=>{if(stream&&!live.on&&!(cam&&calLive))stopCam()});
+$('back').onclick=()=>{if(calLive&&stream)return aim();$('s1').hidden=false;$('s2').hidden=true};
+$('camDlg').addEventListener('close',()=>{aiming=false;if(stream&&!live.on)stopCam()});
 document.querySelectorAll('.x').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 $('newBtn').onclick=()=>{[0,1,2,3].forEach(i=>$('n'+i).value=S.players[i]?S.players[i].name:'');$('start').value=S.start;$('dbl').checked=S.dbl;$('voice').checked=S.voice;$('gameDlg').showModal()};
 $('begin').onclick=()=>{
