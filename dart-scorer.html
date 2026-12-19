@@ -111,7 +111,7 @@ label.f{display:block;margin:10px 0}.ck{display:flex;gap:10px;align-items:center
 <video id="vid" playsinline muted></video>
 <script id="core">
 // Vision core. Board coordinates: unit = outer double wire (170 mm), origin = bull, y down.
-const ORDER=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5], MM=170, SPAN=1.4, SZ=704;
+const ORDER=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5], MM=170, SPAN=1.75, SZ=880;
 const RINGS=[6.35,15.9,99,107,162,170];
 
 function scoreAt(x,y){
@@ -152,8 +152,8 @@ function warp(img,G,n){
     const y=(j+.5)*k-SPAN;
     for(let i=0;i<n;i++,q+=4){
       const x=(i+.5)*k-SPAN, z=G[6]*x+G[7]*y+G[8], u=(G[0]*x+G[1]*y+G[2])/z-.5, v=(G[3]*x+G[4]*y+G[5])/z-.5;
+      if(!(u>=0&&v>=0&&u<w-1&&v<h-1)) continue; // outside the picture: stays transparent
       o[q+3]=255;
-      if(!(u>=0&&v>=0&&u<w-1&&v<h-1)) continue;
       const a=u|0,b=v|0,f=u-a,g=v-b,p=(b*w+a)*4,r=p+w*4;
       for(let c=0;c<3;c++) o[q+c]=(s[p+c]*(1-f)+s[p+4+c]*f)*(1-g)+(s[r+c]*(1-f)+s[r+4+c]*f)*g+.5;
     }
@@ -177,7 +177,7 @@ function gray(img){
 }
 const half=G=>[G[0]/2,G[1]/2,G[2]/2,G[3]/2,G[4]/2,G[5]/2,G[6],G[7],G[8]];
 // Fine alignment: move G until the flattened img matches tpl (Gauss-Newton, outliers ignored)
-function register(tpl,img,G,outer=1.12,steps=[[88,25],[176,15],[352,8]]){
+function register(tpl,img,G,outer=1.12,steps=[[110,25],[220,15],[440,8]]){
   let W=G;
   for(const [n,its] of steps){
     let t=tpl; while(t.width>n) t=halve(t);
@@ -206,15 +206,15 @@ function register(tpl,img,G,outer=1.12,steps=[[88,25],[176,15],[352,8]]){
 function halfN(G,f){while(f--)G=half(G);return G}
 // Similarity of a flattened photo to a template, -1..1
 function match(tpl,img,G){
-  let t=tpl; while(t.width>176) t=halve(t);
-  const a=gray(t),b=gray(warp(img,G,176)); let s=0; for(let i=0;i<a.length;i++) s+=a[i]*b[i]; return s/a.length;
+  let t=tpl; while(t.width>220) t=halve(t);
+  const a=gray(t),b=gray(warp(img,G,220)); let s=0; for(let i=0;i<a.length;i++) s+=a[i]*b[i]; return s/a.length;
 }
 
 // Which way the camera sits, seen in the board plane. Length = how oblique the view is.
 const cameraSide=G=>[-G[6]/G[8],-G[7]/G[8]];
 
 // Find what is new in cur compared with ref (both flattened, SZ x SZ)
-function detect(ref,cur,G,max=3){
+function detect(ref,cur,G,max=3,occ=null){
   const n=SZ,N=n*n,R=ref.data,C=cur.data,gain=[1,1,1];
   for(let pass=0;pass<2;pass++){
     const a=[1,1,1],b=[1,1,1];
@@ -239,9 +239,11 @@ function detect(ref,cur,G,max=3){
   let level=.42,peak=40; // the biggest group of equally darkened pixels; black darts sit below .31
   for(let i=16;i<33;i++){const v=hist[i-1]+hist[i]+hist[i+1]; if(v>peak){peak=v;level=(i+.5)/50}}
   const floor=Math.max(.2,level-.055);
+  const seenBoth=(x,y)=>{if(x<0||y<0||x>=n||y>=n)return true;const p=(y*n+x)*4+3;return R[p]&&C[p]};
   const mask=new Uint8Array(N),shade=new Uint8Array(N); let area=0;
   for(let j=2;j<n-2;j++)for(let i=2;i<n-2;i++){
     const q=j*n+i,p=q*4; let d=0,up=0;
+    if(!seenBoth(i-6,j)||!seenBoth(i+6,j)||!seenBoth(i,j-6)||!seenBoth(i,j+6)) continue; // the edge of the picture moves with the phone
     for(let c=0;c<3;c++){
       const v=C[p+c]*gain[c]; let a=255,b=0;
       for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){const r=R[p+c+(y*n+x)*4]; if(r<a)a=r; if(r>b)b=r}
@@ -252,7 +254,7 @@ function detect(ref,cur,G,max=3){
     if(!up&&(rs<150||ratio(p)>floor)){shade[q]=1;continue}   // shadow, or a black segment getting darker
     mask[q]=1; area++;
   }
-  const darts=[]; if(area>=.12*N) return {area,mask,darts};
+  const darts=[]; if(area>=60000) return {area,mask,darts};
   // Group pixels, bridging gaps of up to 3 px. Largest group first.
   const left=mask.slice(), groups=()=>{
     const seen=new Uint8Array(N),out=[],st=[];
@@ -276,7 +278,8 @@ function detect(ref,cur,G,max=3){
   };
   function meet(ox,oy,ux,uy,B,end){
     const all=[],back=Math.atan2(-uy,-ux);
-    for(let s=Math.max(4,B-2);s<B+62;s+=1.5){
+    let reach=B+62; if(occ) for(let t=end;t<end+110;t++){const q=Math.round(oy+uy*t)*n+Math.round(ox+ux*t); if(q>0&&q<N&&occ[q]) reach=Math.max(reach,t+45)}
+    for(let s=Math.max(4,B-2);s<reach;s+=1.5){
       const x0=ox+ux*s+.0,y0=oy+uy*s;
       for(let a=0;a<360;a+=3){
         const A=a*Math.PI/180; let off=Math.abs(Math.atan2(Math.sin(A-back),Math.cos(A-back))); if(off<.44||off>2.79) continue; // along the dart itself: no information
@@ -289,40 +292,45 @@ function detect(ref,cur,G,max=3){
     let w=0,s=0; for(const [v,t,a] of all){ if(v<top[0]-.07) break; const g=Math.abs((a-top[2]+540)%360-180); if(g>24) continue; w++; s+=t }
     return {s:s/w,q:top[0],a:top[2]};
   }
-  const cam=cameraSide(G),tilt=Math.hypot(...cam),cx=cam[0]/(tilt||1),cy=cam[1]/(tilt||1),lean=.8*Math.min(1,tilt/.1),px=2*SPAN/n;
+  // The point lies towards the camera side, and lower than the flight because darts hang point-down
+  const cam=cameraSide(G),vx=cam[0],vy=cam[1]+.12,tilt=Math.hypot(vx,vy),cx=vx/(tilt||1),cy=vy/(tilt||1),lean=.8*Math.min(1,tilt/.1),px=2*SPAN/n;
   while(darts.length<max){
     // Start at the biggest blob, normally the flight, and find the direction in which the dart runs on
     const g=groups(); if(!g.length||g[0].length<130) break;
-    const main=g[0],pts=[].concat(...g); let mx=0,my=0;
-    for(const q of main){mx+=q%n;my+=q/n|0} mx/=main.length;my/=main.length;
-    let best={s:0};
-    for(let a=0;a<360;a+=1.5){
-      const ux=Math.cos(a*Math.PI/180),uy=Math.sin(a*Math.PI/180),bins=new Uint8Array(260);
-      for(const q of pts){const x=q%n-mx,y=(q/n|0)-my,t=x*ux+y*uy; if(t>=0&&t<260&&Math.abs(x*uy-y*ux)<3.5) bins[t|0]=1}
-      let fill=0,end=0,run=0;
-      for(let t=0;t<260&&t-end<92;t++){
-        if(bins[t]){ // a few stray pixels far beyond the dart do not count as its tip
-          let near=0; for(let z=0;z<12;z++) near+=bins[t+z]||0;
-          if(t-end<25||near>5){fill++;end=t;run=0;continue}
+    const pts=[].concat(...g); let mx=0,my=0,main=g[0],best={s:0};
+    // Score every line through the biggest blobs: dart pixels count for it, shadow a little, unchanged bright board against it.
+    // Black board and places behind earlier darts say nothing. The best running total marks the far end of the dart.
+    for(const blob of g.slice(0,3)){
+      if(blob.length<130) break;
+      let bx=0,by=0; for(const q of blob){bx+=q%n;by+=q/n|0} bx/=blob.length;by/=blob.length;
+      for(let a=0;a<360;a+=1.5){
+        const ux=Math.cos(a*Math.PI/180),uy=Math.sin(a*Math.PI/180); let sum=0,top=0,end=0;
+        for(let t=0;t<420;t++){
+          const x=bx+ux*t,y=by+uy*t; let d=0,sh=0,X=0,Y=0;
+          for(const o of [0,-2,2]){X=Math.round(x-uy*o);Y=Math.round(y+ux*o); if(X<2||Y<2||X>=n-2||Y>=n-2){d=-1;break} const q=Y*n+X; if(left[q]){d=1;break} if(shade[q])sh=1}
+          if(d<0) break;
+          if(d){sum+=1; if(sum>top){top=sum;end=t}}
+          else if(sh) sum+=.3;
+          else{const q=Math.round(y)*n+Math.round(x),p=q*4; if(!(occ&&occ[q])&&R[p]+R[p+1]+R[p+2]>150) sum-=.6; else sum-=.04}
+          if(sum<top-45) break;
         }
-        // Once the line has turned into pure shadow, the tip is behind us
-        const X=Math.round(mx+ux*t),Y=Math.round(my+uy*t); if(X<1||Y<1||X>=n-1||Y>=n-1) break;
-        if(shade[Y*n+X]||shade[Y*n+X+1]||shade[Y*n+X-1]||shade[(Y+1)*n+X]||shade[(Y-1)*n+X]){if(++run>14&&end>45){let more=0;for(let z=1;z<32;z++)more+=bins[t+z]||0;if(more<9)break}} 
+        const c=top*(1+lean*(ux*cx+uy*cy)); if(c>best.s&&Math.hypot(bx+ux*end-n/2,by+uy*end-n/2)<1.35*n/(2*SPAN)) best={s:c,ux,uy,end,blob,bx,by};
       }
-      const c=fill*(1+lean*(ux*cx+uy*cy)); if(c>best.s) best={s:c,ux,uy,end};
     }
+    if(!best.s) break; main=best.blob;mx=best.bx;my=best.by;
     let {ux,uy,end}=best; if(!end) break;
-    // Refine the line on the half nearest the tip
+    // Refine the line on the half nearest the tip. Shaded pixels of the barrel count too, or the line shifts to its lit side.
+    const both=pts.slice(); for(let q=0;q<N;q++) if(shade[q]) both.push(q);
     let ox=mx,oy=my;
     for(let it=0;it<2;it++){
-      let k=0,sx=0,sy=0,a=0,b=0,c=0; const near=pts.filter(q=>{const x=q%n-ox,y=(q/n|0)-oy,t=x*ux+y*uy;return t>end*.4&&t<end+6&&Math.abs(x*uy-y*ux)<6});
+      let k=0,sx=0,sy=0,a=0,b=0,c=0; const near=(it?both:pts).filter(q=>{const x=q%n-ox,y=(q/n|0)-oy,t=x*ux+y*uy;return t>end*.4&&t<end+6&&Math.abs(x*uy-y*ux)<6});
       if(near.length<12) break;
       for(const q of near){sx+=q%n;sy+=q/n|0;k++} sx/=k;sy/=k;
       for(const q of near){const x=q%n-sx,y=(q/n|0)-sy;a+=x*x;b+=x*y;c+=y*y}
       const t=.5*Math.atan2(2*b,a-c); let vx=Math.cos(t),vy=Math.sin(t); if(vx*ux+vy*uy<0){vx=-vx;vy=-vy}
       if(vx*ux+vy*uy<.9) break;
       const back=(sx-ox)*vx+(sy-oy)*vy; ox=sx-vx*back;oy=sy-vy*back;ux=vx;uy=vy;
-      end=0;for(const q of near){const r=(q%n-ox)*ux+((q/n|0)-oy)*uy; if(r>end&&Math.abs((q%n-ox)*uy-((q/n|0)-oy)*ux)<4) end=r}
+      end=0;for(const q of near){if(!left[q])continue;const r=(q%n-ox)*ux+((q/n|0)-oy)*uy; if(r>end&&Math.abs((q%n-ox)*uy-((q/n|0)-oy)*ux)<4) end=r}
     }
     // Follow the thin point past the barrel. A dark point runs into its own shadow, so look at widths:
     // barrel (thick), point (thin), then either clean board (tip found) or the barrel's shadow (thick again).
@@ -337,11 +345,14 @@ function detect(ref,cur,G,max=3){
       if(w<1){if(++clean>3){stop=1;break}}else clean=0;
       if(w>=6.2){if(++thick>2){stop=2;seen=t-2;break}}else thick=0;
     }
-    if(stop===2){let m=0,s=0;for(let t=end-14;t<end-1;t++){m+=wide(t,0);s+=wide(t,1)} const seenPoint=end-B>15||(m/13<5.8&&s/13<7); tip=seenPoint?end:Math.max(end,B+.6*(seen-B)); sure=seenPoint}
+    let m=0,s=0;for(let t=end-14;t<end-1;t++){m+=wide(t,0);s+=wide(t,1)} const seenPoint=end-B>15||(m/13<5.8&&s/13<7);
+    if(stop===2){tip=seenPoint?end:Math.max(end,B+.6*(seen-B)); sure=seenPoint}
     else if(seen>end&&seen-B<52&&seen-end<34) tip=seen;
     else if(end-B<9&&[2,3,4,5,6,7].filter(z=>lit(end+z)).length<3){tip=B+Math.min(30,Math.max(12,B*.2)); sure=false}  // point not visible at all: estimate it
     // Dart and shadow meet exactly at the tip. Find the point on the dart's line from which a shadow runs off sideways.
-    const hit=meet(ox,oy,ux,uy,B,end);
+    let hit=meet(ox,oy,ux,uy,B,end);
+    // A point that is plainly visible and ends on bright board needs no help; beyond it there is only shadow
+    if(hit&&seenPoint&&hit.s>end+6&&[3,4,5,6,7,8].filter(z=>lit(end+z)).length>3) hit=null;
     if(hit){if(Math.abs(hit.s-tip)>2.5)tip=hit.s; sure=hit.q>.8}
     if(!hit&&[2,3,4,5,6,7,8].filter(z=>!lit(tip+z)).length>3) sure=false; // ends on black: the last bit may be invisible
     const X=ox+ux*(tip-.5)+.5,Y=oy+uy*(tip-.5)+.5; end=Math.max(end,tip);
@@ -350,10 +361,10 @@ function detect(ref,cur,G,max=3){
     for(const q of pts){const x=q%n-ox,y=(q/n|0)-oy,t=x*ux+y*uy,d=Math.abs(x*uy-y*ux); if(t>-60&&t<end+8&&d<(t<end*.35?30:8)) left[q]=0}
     for(const q of main) if((q%n-ox)*ux+((q/n|0)-oy)*uy<=0) left[q]=0;
   }
-  return {area,mask,darts,level};
+  return {area,mask,darts,level,shade};
 }
 // Flat drawing of a standard board, used to snap the calibration to the wires
-function boardTemplate(n=352){
+function boardTemplate(n=440){
   const o=new Uint8ClampedArray(n*n*4),k=2*SPAN/n;
   for(let j=0,q=0;j<n;j++)for(let i=0;i<n;i++,q+=4){
     let s=[0,0,0]; for(const a of [.25,.75])for(const b of [.25,.75]){const c=boardColour((i+a)*k-SPAN,(j+b)*k-SPAN); for(let z=0;z<3;z++)s[z]+=c[z]/4}
@@ -419,22 +430,22 @@ function findBoard(img){
 }
 
 function lookAt({img,G,empty,base,full}){
-  const g0=register(empty,img,G,1.12,[[176,6],[352,5]]); if(g0)G=g0; // a leaning phone creeps, so line up every time
+  const g0=register(empty,img,G,1.12,[[220,12],[440,9]]); if(g0)G=g0; // a leaning phone creeps, so line up every time
   let cur=warp(img,G,SZ),E=detect(empty,cur,G,0);
-  if(E.area>.1*SZ*SZ){ // someone in view, or a knocked phone
+  if(E.area>50000){ // someone in view, or a knocked phone
     const F=findBoard(img),g=F&&(register(empty,img,F.G)||F.G);
     if(g){const c2=warp(img,g,SZ),e2=detect(empty,c2,g,0); if(e2.area<E.area*.5){G=g;cur=c2;E=e2}}
-    if(E.area>.1*SZ*SZ) return {lost:true,found:!!F,G};
+    if(E.area>50000) return {lost:true,found:!!F,G};
   }
   let still=0; if(full) for(let i=0;i<full.length;i++) if(full[i]&&E.mask[i]) still++;
-  const D=detect(base,cur,G,1); let gone=0; for(let i=0;i<D.mask.length;i++) if(D.mask[i]&&!E.mask[i]) gone++;
+  const D=detect(base,cur,G,1,full); let gone=0; for(let i=0;i<D.mask.length;i++) if(D.mask[i]&&!E.mask[i]) gone++;
   return {G,cur,area:E.area,mask:E.mask,still,D:{area:D.area,dart:D.darts[0]||null,gone}};
 }
 </script>
 <script>
 {
 const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const VERSION=5, KEY='dart-camera-scorer';
+const VERSION=6, KEY='dart-camera-scorer';
 const fresh=(names=['Player 1'],start=501,dbl=true)=>({start,dbl,cur:0,first:0,win:null,darts:[],hist:[],players:names.map(name=>({name,left:start,legs:0,thrown:0,scored:0}))});
 const FRAME='This page works with photos. Live video needs the app on its own https address.';
 let S=fresh(), cam=null, photo=null, showPhoto=false, msg='';
@@ -495,13 +506,15 @@ function commit(){
   p.thrown+=v.bust?3:v.won?v.n:3; if(!v.bust) p.scored+=v.total; p.left=v.left;
   if(v.won){p.legs++;S.win=S.cur;msg=p.name+' wins the leg';if(S.players.length>1)say(p.name+' wins the leg.')}
   else{msg=p.name+(v.bust?' is bust':' scored '+v.total);S.cur=(S.cur+1)%S.players.length;callTurn()}
+  if(live.on&&shot)lastTurn={...shot,darts:S.darts.map(d=>({...d}))};
+  if(frozen&&!frozen.darts)frozen=null;
   S.darts=[]; photo=null; showPhoto=false; draw();
 }
 function enter(){const w=S.win!==null;commit();if(live.on&&!w)live.phase=live.clear?'throw':'pull'}
 // Next turn by itself: 5 seconds without a touch after the last dart, then a 3 second countdown
 const WAIT=5000,COUNT=3000,next={key:'',t:0,shown:0};
 function nextTick(){
-  const on=S.auto!==false&&S.win===null&&S.darts.length&&!drag&&!document.hidden&&!document.querySelector('dialog[open]')&&visit().over,now=performance.now();
+  const on=S.auto!==false&&S.win===null&&!frozen&&S.darts.length&&!drag&&!document.hidden&&!document.querySelector('dialog[open]')&&visit().over,now=performance.now();
   const key=on?JSON.stringify(S.darts):'';
   if(key!==next.key){next.key=key;next.t=now}
   const left=on?Math.ceil((WAIT+COUNT-(now-next.t))/1000):9;
@@ -539,7 +552,7 @@ function unlock(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext
 function beep(n=1,hz=880){if(S.beep===false||!ac)return;try{for(let i=0;i<n;i++){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.18;o.frequency.value=hz;g.gain.setValueAtTime(.35,t);g.gain.exponentialRampToValueAtTime(.001,t+.14);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.15)}}catch(e){}}
 
 /* ---- board drawing ---- */
-const cv=$('board'),cx=cv.getContext('2d'); let face=null,faceW=0;
+const cv=$('board');let cx=cv.getContext('2d'); let face=null,faceW=0;
 const toPx=(v,w)=>(v/SPAN+1)*w/2, RAD=Math.PI/180;
 function drawFace(w){
   const c=document.createElement('canvas');c.width=c.height=w;const x=c.getContext('2d'),u=w/2/SPAN/MM;
@@ -557,11 +570,21 @@ function wires(x,u,col,lw){
   x.beginPath();for(let i=0;i<20;i++){const a=(i*18-99)*RAD;x.moveTo(Math.cos(a)*15.9*u,Math.sin(a)*15.9*u);x.lineTo(Math.cos(a)*170*u,Math.sin(a)*170*u)}x.stroke();
 }
 const toCanvas=im=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').putImageData(new ImageData(im.data,im.width,im.height),0,0);return c};
+// Freeze holds the picture and the countdown. Last turn shows the previous visit with its markers.
+let frozen=null,shot=null,lastTurn=null;
+function capture(){const c=document.createElement('canvas');c.width=c.height=cv.width;const keep=cx;cx=c.getContext('2d');drawLive(c.width);cx=keep;return {img:c,crop:{...crop},G:cam.G}}
+function freeze(){
+  if(frozen)frozen=null;
+  else if(S.darts.length||!lastTurn)frozen=capture();
+  else frozen=lastTurn;
+  if(!frozen){live.due=true;live.prev=null;live.quiet=0}
+  draw();
+}
 // Live view: the camera picture cropped around the board. toView/fromView translate between board and screen.
 let crop=null;
 const isLive=()=>live.on&&cam&&vid.videoWidth>0;
-function toView(x,y,w){if(!crop)return [toPx(x,w),toPx(y,w)];const p=apply(cam.G,x,y);return [(p[0]-crop.x)/crop.s*w,(p[1]-crop.y)/crop.s*w]}
-function fromView(u,v){if(!crop)return [(u*2-1)*SPAN,(v*2-1)*SPAN];return apply(inv(cam.G),crop.x+u*crop.s,crop.y+v*crop.s)}
+function toView(x,y,w){if(!crop)return [toPx(x,w),toPx(y,w)];const p=apply((frozen||cam).G,x,y);return [(p[0]-crop.x)/crop.s*w,(p[1]-crop.y)/crop.s*w]}
+function fromView(u,v){if(!crop)return [(u*2-1)*SPAN,(v*2-1)*SPAN];return apply(inv((frozen||cam).G),crop.x+u*crop.s,crop.y+v*crop.s)}
 function drawLive(w){
   let a=1e9,b=-1e9,c=1e9,d=-1e9;for(let t=0;t<360;t+=15){const p=apply(cam.G,Math.cos(t*RAD)*1.36,Math.sin(t*RAD)*1.36);a=Math.min(a,p[0]);b=Math.max(b,p[0]);c=Math.min(c,p[1]);d=Math.max(d,p[1])}
   const s=Math.max(b-a,d-c);crop={x:(a+b-s)/2,y:(c+d-s)/2,s};
@@ -574,12 +597,12 @@ function drawBoard(){
   if(cv.width!==w){cv.width=cv.height=w}
   if(faceW!==w){face=drawFace(w);faceW=w}
   cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,w,w);
-  const lv=isLive();if(lv)drawLive(w);else crop=null;
+  const lv=isLive();if(lv&&frozen){cx.drawImage(frozen.img,0,0,w,w);crop=frozen.crop}else if(lv)drawLive(w);else crop=null;
   if(lv){}
   else if(showPhoto&&photo){cx.drawImage(photo,0,0,w,w);cx.save();cx.translate(w/2,w/2);wires(cx,w/2/SPAN/MM,'rgba(80,255,190,.65)',Math.max(1,w/700));cx.restore()}
   else cx.drawImage(face,0,0);
   const r=w*.024;
-  S.darts.forEach((d,i)=>{const [x,y]=toView(d.x,d.y,w);
+  (lv&&frozen&&frozen.darts||S.darts).forEach((d,i)=>{const [x,y]=toView(d.x,d.y,w);
     if(lv){ // thin ring with an open middle, so the tip stays visible
       for(const [c,l] of [['#000',r*.34],[check(d)?'#ffd447':'#50ffbe',r*.18]]){cx.strokeStyle=c;cx.lineWidth=l;cx.beginPath();cx.arc(x,y,r*.8,0,7);cx.stroke()}
       const tx=x+r*1.9,ty=y+r*1.7;cx.fillStyle='#1257c9';cx.beginPath();cx.arc(tx,ty,r*.8,0,7);cx.fill();cx.fillStyle='#fff';cx.font=`700 ${r*1.3}px "Barlow Condensed",Impact,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(i+1,tx,ty);return}
@@ -601,6 +624,7 @@ function draw(){
   else if(v.bust) t='Bust. Enter to confirm.';
   else if(S.darts.some(check)) t='Not sure about the outlined dart. Tap its score to correct it.';
   else if(S.darts.length<3){const c=checkout(v.left,3-S.darts.length,S.dbl); if(c) t='Checkout: '+c.join(', '); else if(S.darts.length) t=''}
+  if(live.on&&frozen)t=frozen.darts?'Last turn: '+frozen.darts.map(d=>scoreAt(d.x,d.y).t).join(', '):'Picture frozen. Take your screenshot, then press Go live.';
   if(!t) t=live.on?live.note:cam?'Throw three darts, then photograph them':'Tap the board to score, or set up the camera';
   $('status').textContent=t;
   $('enter').textContent=S.win!==null?'Next leg':v.bust?'Enter bust':'Enter '+v.total;
@@ -608,14 +632,14 @@ function draw(){
   const stuck=live.on&&live.phase==='pull'&&!S.darts.length&&S.win===null;$('miss').textContent=stuck?'Board is empty':'Miss';$('miss').disabled=S.win!==null||v.over;
   $('undo').disabled=!S.hist.length&&!S.darts.length;
   $('undo').textContent=S.darts.length?'Clear darts':'Undo visit';
-  $('view').hidden=!photo||live.on;$('view').textContent=showPhoto?'Show board':'Show photo';
+  $('view').hidden=!photo&&!live.on;$('view').textContent=live.on?(frozen?'Go live':S.darts.length||!lastTurn?'Freeze':'Last turn'):showPhoto?'Show board':'Show photo';
   $('shotBtn').hidden=!cam||live.on; $('camBtn').textContent=live.on?'Stop camera':cam?'Realign camera':'Set up camera';
   drawBoard();save();
 }
 const pos=e=>{const r=cv.getBoundingClientRect();return fromView((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)};
 let drag=null;
 cv.onpointerdown=e=>{
-  if(S.win!==null) return; const [x,y]=pos(e); let b=null,m=.17;
+  if(S.win!==null||frozen&&frozen.darts) return; const [x,y]=pos(e); let b=null,m=.17;
   S.darts.forEach((d,i)=>{const q=Math.hypot(d.x-x,d.y-y);if(q<m){m=q;b=i}});
   // Close darts: a tap near one only grabs it, so drag at half speed for precision
   if(b===null){if(visit().over)return; S.darts.push({x,y});b=S.darts.length-1}
@@ -628,7 +652,7 @@ $('miss').onclick=()=>{
   if(live.on&&live.phase==='pull'&&!S.darts.length){ready(warp(grab(vid,vid.videoWidth,vid.videoHeight,1920),cam.G,SZ));return}
   S.darts.push({x:0,y:1.2});msg='';draw()};
 $('enter').onclick=enter;
-$('undo').onclick=()=>{undo();if(live.on)live.phase=visit().over||!live.clear&&!S.darts.length?'pull':'throw'}; $('view').onclick=()=>{showPhoto=!showPhoto;draw()};
+$('undo').onclick=()=>{undo();if(live.on)live.phase=visit().over||!live.clear&&!S.darts.length?'pull':'throw'}; $('view').onclick=()=>{if(live.on){freeze();return}showPhoto=!showPhoto;draw()};
 
 /* ---- heavy work on a second thread ---- */
 let worker=null,jobs={},jobId=0;
@@ -774,7 +798,7 @@ async function startCam(pick={facingMode:{ideal:'environment'}}){
   for(let i=0;i<40&&!vid.videoWidth;i++) await new Promise(r=>setTimeout(r,50));
   await new Promise(r=>setTimeout(r,700)); // let exposure settle
 }
-function stopCam(){live.on=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;vid.srcObject=null;if(lock)lock.release().catch(()=>{});lock=null}
+function stopCam(){live.on=false;frozen=shot=lastTurn=null;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;vid.srcObject=null;if(lock)lock.release().catch(()=>{});lock=null}
 const keepAwake=async()=>{try{lock=await navigator.wakeLock.request('screen')}catch(e){}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&live.on){keepAwake();vid.play().catch(()=>{})}});
 $('liveBtn').onclick=async()=>{
@@ -790,7 +814,7 @@ $('lens').onclick=async()=>{const id=wide.deviceId;stopCam();try{await startCam(
 function startLoop(){Object.assign(live,{on:true,run:(live.run||0)+1,busy:false,due:false,full:null,fullN:0,phase:S.darts.length?'pull':'throw',base:cam.ref,empty:cam.ref,clear:true,prev:null,quiet:0,lost:false,note:'Throw when ready'});keepAwake();clearTimeout(live.t);loop();film()}
 function loop(){
   if(!live.on) return; const t=performance.now();
-  if(!$('camDlg').open&&!$('gameDlg').open&&!$('fixDlg').open&&!document.hidden&&vid.videoWidth)try{tick()}catch(e){console.error(e)}
+  if(!$('camDlg').open&&!$('gameDlg').open&&!$('fixDlg').open&&!frozen&&!document.hidden&&vid.videoWidth)try{tick()}catch(e){console.error(e)}
   live.t=setTimeout(loop,Math.max(60,170-(performance.now()-t)));
 }
 const small=document.createElement('canvas'),sq=small.getContext('2d',{willReadFrequently:true});
@@ -813,7 +837,7 @@ async function look(){
   const run=live.run;live.busy=true;
   try{
     const img=grab(vid,vid.videoWidth,vid.videoHeight,1920),r=await heavy('lookAt',{img,G:cam.G,empty:live.empty,base:live.base,full:live.full});
-    if(live.on&&live.run===run) seen(r);
+    if(live.on&&live.run===run){if(frozen)live.due=true;else seen(r)}
   }catch(e){console.error(e)}
   live.busy=false;
 }
@@ -841,6 +865,7 @@ function seen(r){
   if(S.darts.length&&D.gone>D.area*.65){live.phase='pull';return} // darts are coming out
   if(visit().over) return;
   const {x,y,sure}=D.dart;S.darts.push({x,y,sure,auto:1});live.base=r.cur;live.full=r.mask;live.fullN=r.mask.reduce((a,b)=>a+b,0);live.clear=false;msg='';
+  shot=capture();
   beep(1,sure===false?440:880);callDart(S.darts[S.darts.length-1]);
   if(visit().over){live.phase='pull';live.note='Pull your darts'}
   draw();
