@@ -53,6 +53,7 @@ dialog{width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;p
 dialog>div{max-width:720px;margin:auto}
 dialog p{margin:8px 0;max-width:62ch}
 #cal{display:block;width:auto;height:auto;max-width:100%;max-height:max(200px,calc(100vh - 300px));max-height:max(200px,calc(100dvh - 300px));margin:auto;touch-action:none;border-radius:10px;background:var(--deep)}
+#aimMsg{font:700 28px/1.1 "Barlow Condensed",Impact,sans-serif;text-align:center;min-height:32px}
 #rig{display:block;width:100%;max-width:440px;margin:14px auto}
 .names{display:grid;gap:8px;margin:14px 0}
 label.f{display:block;margin:10px 0}.ck{display:flex;gap:10px;align-items:center;min-height:44px}.ck input{width:24px;height:24px;accent-color:var(--red)}
@@ -61,16 +62,19 @@ label.f{display:block;margin:10px 0}.ck{display:flex;gap:10px;align-items:center
 <dialog id="camDlg"><div>
   <section id="s1">
     <h2>Set up the camera</h2>
-    <svg id="rig" viewBox="0 0 440 190" role="img" aria-label="Seen from above: phone stands 60 to 80 cm from the board, 30 to 45 degrees to one side">
-      <rect x="0" y="0" width="440" height="18" fill="#08281c"/><rect x="130" y="18" width="180" height="14" rx="3" fill="#ead7ac"/><path d="M220 32V168" stroke="#b9c9b4" stroke-width="2" stroke-dasharray="6 6"/>
-      <path d="M220 32L334 146" stroke="#f6ecd2" stroke-width="2"/><g transform="rotate(45 342 154)"><rect x="310" y="146" width="64" height="12" rx="4" fill="#d22b33"/></g>
-      <path d="M220 92A60 60 0 0 0 262 74" fill="none" stroke="#d22b33" stroke-width="4"/>
-      <g fill="#f6ecd2" font-family="Barlow,sans-serif" font-size="16"><text x="150" y="60">Board</text><text x="232" y="116">30–45°</text><text x="318" y="100">60–80 cm</text><text x="366" y="184">Phone</text><text x="130" y="184">You throw</text></g>
+    <svg id="rig" viewBox="0 0 440 210" role="img" aria-label="Side view: the phone leans against books on a chair, below and beside the board, looking up at it">
+      <rect width="14" height="196" fill="#08281c"/><rect y="196" width="440" height="14" fill="#08281c"/><rect x="14" y="22" width="12" height="88" rx="3" fill="#ead7ac"/>
+      <path d="M26 24L214 132L26 108Z" fill="#f6ecd2" opacity=".14"/><path d="M26 66L214 132" stroke="#f6ecd2" stroke-width="2" stroke-dasharray="6 6"/>
+      <rect x="180" y="150" width="104" height="8" rx="2" fill="#b9c9b4"/><path d="M188 158V196M276 158V196" stroke="#b9c9b4" stroke-width="6"/>
+      <rect x="232" y="104" width="13" height="46" fill="#17784b"/><rect x="246" y="98" width="15" height="52" fill="#ead7ac"/><rect x="262" y="108" width="12" height="42" fill="#17784b"/>
+      <path d="M209 149L229 108" stroke="#d22b33" stroke-width="9" stroke-linecap="round"/>
+      <g fill="#f6ecd2" font-family="Barlow,sans-serif" font-size="16"><text x="36" y="28">Board</text><text x="150" y="96">Phone leans here</text><text x="292" y="156">Chair or table</text><text x="60" y="140">60 to 120 cm</text></g>
     </svg>
-    <p>Clamp the phone in a stand, out of the throwing line and to one side. Keep the whole board and the number ring in view. Use even light. A view from straight in front hides the tips behind the flights.</p>
-    <p>Pull all darts out, then take a picture of the empty board.</p>
-    <div class="row"><button id="liveBtn" class="go">Use live camera</button></div>
-    <div class="row"><label class="btn" id="emptyLbl">Take photo of empty board<input id="empty" type="file" accept="image/*" capture="environment" hidden></label></div>
+    <p>No stand needed. Lean the phone against something heavy on a chair or table, about a metre from the board, lower than the board and a bit to one side. Not right under it, because dropped darts land there.</p>
+    <p>Point the back camera up at the board and pull all darts out. The app finds the board and starts on its own. If the phone slips during play, it finds the board again.</p>
+    <p>Direct sun makes hard shadows that hide the points. Close a curtain or add a lamp if you can.</p>
+    <div class="row"><button id="liveBtn" class="go">Open camera</button></div>
+    <div class="row"><label class="btn" id="emptyLbl">Use photos instead<input id="empty" type="file" accept="image/*" capture="environment" hidden></label></div>
     <p id="camMsg" role="status"></p>
     <div class="row"><button class="x">Close</button></div>
   </section>
@@ -78,8 +82,9 @@ label.f{display:block;margin:10px 0}.ck{display:flex;gap:10px;align-items:center
     <h2 id="calH">Line up the wires</h2>
     <p id="calP">Drag each point to the outer wire of the double ring, on the line between the two numbers shown. Roughly right is enough, then press Snap.</p>
     <canvas id="cal"></canvas>
+    <p id="aimMsg" role="status" hidden></p>
     <p id="calMsg" role="status"></p>
-    <div class="row" id="aimRow" hidden><button id="freeze" class="go">Freeze picture</button><button class="x">Close</button></div>
+    <div class="row" id="aimRow" hidden><button id="freeze">Place points by hand</button><button id="lens" hidden>Wider lens</button><button class="x">Close</button></div>
     <div id="lineRows"><div class="row"><button id="snap" class="go">Snap to wires</button><button id="calOk">Use this</button></div>
     <div class="row"><button id="rot">Turn a quarter</button><button id="back">New picture</button><button class="x">Close</button></div></div>
   </section>
@@ -89,9 +94,16 @@ label.f{display:block;margin:10px 0}.ck{display:flex;gap:10px;align-items:center
   <div class="names"><input type="text" id="n0" aria-label="Player 1" placeholder="Player 1" maxlength="16" autocomplete="off"><input type="text" id="n1" aria-label="Player 2" placeholder="Player 2 (optional)" maxlength="16" autocomplete="off"><input type="text" id="n2" aria-label="Player 3" placeholder="Player 3 (optional)" maxlength="16" autocomplete="off"><input type="text" id="n3" aria-label="Player 4" placeholder="Player 4 (optional)" maxlength="16" autocomplete="off"></div>
   <label class="f">Start at<select id="start"><option>501</option><option>301</option><option>701</option></select></label>
   <label class="ck"><input type="checkbox" id="dbl" checked>Finish on a double</label>
+  <label class="ck"><input type="checkbox" id="beep" checked>Beep when a dart is seen</label>
   <label class="ck"><input type="checkbox" id="voice">Call scores aloud</label>
   <div class="row"><button class="x">Cancel</button><button id="begin" class="go">Start game</button></div>
 </div></dialog>
+<style>
+#fixDlg{height:auto;max-height:100%;margin:auto 0 0;border-radius:18px 18px 0 0;background:var(--deep)}#fixDlg::backdrop{background:rgba(0,0,0,.55)}
+#fixDlg button{background:var(--bg)}#mult{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}#fixDlg #mult [aria-pressed=true]{background:var(--sisal);color:#2a2416}
+#nums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}#nums button{font:700 24px/1 "Barlow Condensed",Impact,sans-serif;padding:4px}
+</style>
+<dialog id="fixDlg"><div><h2 id="fixH">Correct dart</h2><div id="mult"></div><div id="nums"></div><div class="row"><button id="fixMiss">Miss</button><button id="fix25">25</button><button id="fixBull">Bull</button></div><div class="row"><button id="fixDel">Remove dart</button><button class="x">Cancel</button></div></div></dialog>
 <video id="vid" playsinline muted></video>
 <script>
 // Vision core. Board coordinates: unit = outer double wire (170 mm), origin = bull, y down.
@@ -161,9 +173,9 @@ function gray(img){
 }
 const half=G=>[G[0]/2,G[1]/2,G[2]/2,G[3]/2,G[4]/2,G[5]/2,G[6],G[7],G[8]];
 // Fine alignment: move G until the flattened img matches tpl (Gauss-Newton, outliers ignored)
-function register(tpl,img,G,outer=1.12){
+function register(tpl,img,G,outer=1.12,steps=[[88,25],[176,15],[352,8]]){
   let W=G;
-  for(const [n,its] of [[88,25],[176,15],[352,8]]){
+  for(const [n,its] of steps){
     let t=tpl; while(t.width>n) t=halve(t);
     let s=img,f=0; const px=()=>{const L=f?halfN(W,f):W,a=apply(L,-1,0),b=apply(L,1,0);return Math.hypot(a[0]-b[0],a[1]-b[1])};
     while(px()>n*1.5&&s.width>200){s=halve(s);f++}
@@ -208,17 +220,32 @@ function detect(ref,cur,G,max=3){
     }
     for(let c=0;c<3;c++) gain[c]=Math.min(1.6,Math.max(.6,a[c]/b[c]));
   }
-  const mask=new Uint8Array(N); let area=0;
+  // How dark is a shadow right now? Shadows keep the board's own colour and share one brightness level.
+  const ratio=p=>{ // brightness against the reference, or 0 when the colour itself changed
+    const r=R[p]+R[p+1]+R[p+2],k=(C[p]*gain[0]+C[p+1]*gain[1]+C[p+2]*gain[2])/r;
+    for(let c=0;c<3;c++) if(Math.abs(C[p+c]*gain[c]-k*R[p+c])>8+.05*R[p+c]) return 0;
+    return k;
+  };
+  const hist=new Float32Array(50);
+  for(let j=2;j<n-2;j+=1)for(let i=2;i<n-2;i+=1){
+    const p=(j*n+i)*4; if(R[p]+R[p+1]+R[p+2]<360) continue;
+    if(Math.abs(R[p+9]-R[p-7])+Math.abs(R[p+1+8*n]-R[p+1-8*n])>36) continue; // skip wires and edges
+    const k=ratio(p); if(k>.26&&k<.86) hist[k*50|0]++;
+  }
+  let level=.42,peak=40; // the biggest group of equally darkened pixels; black darts sit below .31
+  for(let i=16;i<33;i++){const v=hist[i-1]+hist[i]+hist[i+1]; if(v>peak){peak=v;level=(i+.5)/50}}
+  const floor=Math.max(.2,level-.055);
+  const mask=new Uint8Array(N),shade=new Uint8Array(N); let area=0;
   for(let j=2;j<n-2;j++)for(let i=2;i<n-2;i++){
-    const q=j*n+i,p=q*4; let d=0,sum=0,rsum=0;
+    const q=j*n+i,p=q*4; let d=0,up=0;
     for(let c=0;c<3;c++){
       const v=C[p+c]*gain[c]; let a=255,b=0;
       for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){const r=R[p+c+(y*n+x)*4]; if(r<a)a=r; if(r>b)b=r}
-      const e=v<a?a-v:v>b?v-b:0; if(e>d)d=e;
-      sum+=v; rsum+=R[p+c];
+      const e=v<a?a-v:v>b?v-b:0; if(e>d)d=e; if(v>b+4)up=1;
     }
     if(d<17) continue;
-    const k=sum/rsum; if(k>.4&&k<.97&&rsum>120&&[0,1,2].every(c=>Math.abs(C[p+c]*gain[c]-k*R[p+c])<14)) continue;   // plain shadow: same colour, only darker
+    const rs=R[p]+R[p+1]+R[p+2];
+    if(!up&&(rs<150||ratio(p)>floor)){shade[q]=1;continue}   // shadow, or a black segment getting darker
     mask[q]=1; area++;
   }
   const darts=[]; if(area>=.12*N) return {area,mask,darts};
@@ -245,7 +272,16 @@ function detect(ref,cur,G,max=3){
     for(let a=0;a<360;a+=1.5){
       const ux=Math.cos(a*Math.PI/180),uy=Math.sin(a*Math.PI/180),bins=new Uint8Array(260);
       for(const q of pts){const x=q%n-mx,y=(q/n|0)-my,t=x*ux+y*uy; if(t>=0&&t<260&&Math.abs(x*uy-y*ux)<3.5) bins[t|0]=1}
-      let fill=0,end=0; for(let t=0;t<260&&t-end<92;t++) if(bins[t]){fill++;end=t}
+      let fill=0,end=0,run=0;
+      for(let t=0;t<260&&t-end<92;t++){
+        if(bins[t]){ // a few stray pixels far beyond the dart do not count as its tip
+          let near=0; for(let z=0;z<12;z++) near+=bins[t+z]||0;
+          if(t-end<25||near>5){fill++;end=t;run=0;continue}
+        }
+        // Once the line has turned into pure shadow, the tip is behind us
+        const X=Math.round(mx+ux*t),Y=Math.round(my+uy*t); if(X<1||Y<1||X>=n-1||Y>=n-1) break;
+        if(shade[Y*n+X]||shade[Y*n+X+1]||shade[Y*n+X-1]||shade[(Y+1)*n+X]||shade[(Y-1)*n+X]){if(++run>14&&end>45){let more=0;for(let z=1;z<32;z++)more+=bins[t+z]||0;if(more<9)break}} 
+      }
       const c=fill*(1+lean*(ux*cx+uy*cy)); if(c>best.s) best={s:c,ux,uy,end};
     }
     let {ux,uy,end}=best; if(!end) break;
@@ -261,13 +297,30 @@ function detect(ref,cur,G,max=3){
       const back=(sx-ox)*vx+(sy-oy)*vy; ox=sx-vx*back;oy=sy-vy*back;ux=vx;uy=vy;
       end=0;for(const q of near){const r=(q%n-ox)*ux+((q/n|0)-oy)*uy; if(r>end&&Math.abs((q%n-ox)*uy-((q/n|0)-oy)*ux)<4) end=r}
     }
-    const X=ox+ux*(end-.5)+.5,Y=oy+uy*(end-.5)+.5;
-    darts.push({x:X*px-SPAN,y:Y*px-SPAN,size:main.length});
+    // Follow the thin point past the barrel. A dark point runs into its own shadow, so look at widths:
+    // barrel (thick), point (thin), then either clean board (tip found) or the barrel's shadow (thick again).
+    const wide=(t,any)=>{let k=0; for(let d=-8;d<=8;d++){const X=Math.round(ox+ux*t-uy*d),Y=Math.round(oy+uy*t+ux*d); if(X<1||Y<1||X>=n-1||Y>=n-1)continue; const q=Y*n+X; if(left[q]||any&&shade[q])k++} return k};
+    const avg=(t,any)=>(wide(t-1,any)+wide(t,any)+wide(t+1,any))/3;
+    const lit=t=>{const X=Math.round(ox+ux*t),Y=Math.round(oy+uy*t); if(X<1||Y<1||X>=n-1||Y>=n-1)return false; const p=(Y*n+X)*4; return R[p]+R[p+1]+R[p+2]>150};
+    let B=end; while(B>end-48&&B>0&&avg(B,1)<5.8) B--; if(B<=end-48||B<=0) B=Math.max(0,end-30);
+    let tip=end,sure=true,stop=0,clean=0,thick=0,seen=0;
+    for(let t=Math.max(B+3,end-2);t<B+75;t++){
+      if(!lit(t)){clean=thick=0;continue}
+      const w=avg(t,1); if(w>=1)seen=t;
+      if(w<1){if(++clean>3){stop=1;break}}else clean=0;
+      if(w>=6.2){if(++thick>2){stop=2;seen=t-2;break}}else thick=0;
+    }
+    if(stop===2){let m=0,s=0;for(let t=end-14;t<end-1;t++){m+=wide(t,0);s+=wide(t,1)} const seenPoint=end-B>15||(m/13<5.8&&s/13<7); tip=seenPoint?end:Math.max(end,B+.6*(seen-B)); sure=seenPoint}
+    else if(seen>end&&seen-B<52&&seen-end<34) tip=seen;
+    else if(end-B<9&&[2,3,4,5,6,7].filter(z=>lit(end+z)).length<3){tip=B+Math.min(30,Math.max(12,B*.2)); sure=false}  // point not visible at all: estimate it
+    if([2,3,4,5,6,7,8].filter(z=>!lit(tip+z)).length>3) sure=false; // ends on black: the last bit may be invisible
+    const X=ox+ux*(tip-.5)+.5,Y=oy+uy*(tip-.5)+.5; end=Math.max(end,tip);
+    darts.push({x:X*px-SPAN,y:Y*px-SPAN,size:main.length,sure});
     // Remove this dart, then look for the next one
     for(const q of pts){const x=q%n-ox,y=(q/n|0)-oy,t=x*ux+y*uy,d=Math.abs(x*uy-y*ux); if(t>-60&&t<end+8&&d<(t<end*.35?30:8)) left[q]=0}
     for(const q of main) if((q%n-ox)*ux+((q/n|0)-oy)*uy<=0) left[q]=0;
   }
-  return {area,mask,darts};
+  return {area,mask,darts,level};
 }
 // Flat drawing of a standard board, used to snap the calibration to the wires
 function boardTemplate(n=352){
@@ -284,6 +337,55 @@ function boardColour(x,y){
   if(r<6.35) return [196,38,44]; if(r<15.9) return [20,120,74];
   if((r>=99&&r<=107)||r>=162) return odd?[20,120,74]:[196,38,44];
   return odd?[232,214,172]:[28,27,26];
+}
+
+// Find the board without help: red/green double ring -> ellipse -> all camera poses that fit it -> best match, then fine alignment.
+let boardTpl=null;
+function conic(P){ // least squares ellipse, returns centre and shape matrix
+  let mx=0,my=0;for(const p of P){mx+=p[0];my+=p[1]}mx/=P.length;my/=P.length;
+  let s=0;for(const p of P)s+=Math.hypot(p[0]-mx,p[1]-my);s/=P.length;if(!s)return null;
+  const H=Array.from({length:5},()=>Array(5).fill(0)),b=Array(5).fill(0);
+  for(const p of P){const x=(p[0]-mx)/s,y=(p[1]-my)/s,r=[x*x,x*y,y*y,x,y];for(let i=0;i<5;i++){b[i]+=r[i];for(let j=0;j<5;j++)H[i][j]+=r[i]*r[j]}}
+  const q=solve(H,b);if(!q)return null;const [A,B,C,D,E]=q,det=4*A*C-B*B;if(det<=1e-9)return null;
+  const x0=(B*E-2*C*D)/det,y0=(B*D-2*A*E)/det,F=1+A*x0*x0+B*x0*y0+C*y0*y0;
+  const t=.5*Math.atan2(B,A-C),c=Math.cos(t),n=Math.sin(t),l1=(A*c*c+B*c*n+C*n*n)/F,l2=(A*n*n-B*c*n+C*c*c)/F;if(l1<=0||l2<=0)return null;
+  return {x:mx+x0*s,y:my+y0*s,a:s/Math.sqrt(l1),b:s/Math.sqrt(l2),t};
+}
+function findBoard(img){
+  let im=img,f=0;while(Math.max(im.width,im.height)>700){im=halve(im);f++}
+  const w=im.width,h=im.height,d=im.data,m=new Uint8Array(w*h);
+  for(let q=0,p=0;q<w*h;q++,p+=4){const r=d[p],g=d[p+1],b=d[p+2];
+    if(r>70&&r-g>.38*r&&r-b>.38*r)m[q]=1;else if(g>30&&g-r>.22*g&&b<g*1.12)m[q]=2}
+  const seen=new Uint8Array(w*h),st=[],groups=[];
+  for(let s=0;s<w*h;s++)if(m[s]&&!seen[s]){
+    const c=[],n=[0,0,0];st.push(s);seen[s]=1;
+    while(st.length){const q=st.pop(),x=q%w,y=q/w|0;c.push(q);n[m[q]]++;
+      for(let b=-2;b<=2;b++)for(let a=-2;a<=2;a++){const X=x+a,Y=y+b,z=Y*w+X;if(X>=0&&Y>=0&&X<w&&Y<h&&m[z]&&!seen[z]){seen[z]=1;st.push(z)}}}
+    if(c.length>60&&Math.min(n[1],n[2])>.12*c.length){let x0=w,x1=0,y0=h,y1=0;for(const q of c){const x=q%w,y=q/w|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}groups.push({c,x:(x0+x1)/2,y:(y0+y1)/2,s:(x1-x0)*(y1-y0)})}
+  }
+  groups.sort((a,b)=>b.s-a.s);let best=null;
+  if(!boardTpl)boardTpl=boardTemplate();
+  const P=[];for(let y=-.96;y<1;y+=.065)for(let x=-.96;x<1;x+=.065)if(x*x+y*y<.93){const c=boardColour(x,y);P.push([x,y,.35*c[0]+.5*c[1]+.15*c[2]])}
+  const pm=P.reduce((s,p)=>s+p[2],0)/P.length;let pv=0;for(const p of P){p[2]-=pm;pv+=p[2]*p[2]}
+  const corr=G=>{let s=0,v=0,c=0;for(const [x,y,t] of P){const z=G[6]*x+G[7]*y+G[8],u=(G[0]*x+G[1]*y+G[2])/z|0,e=(G[3]*x+G[4]*y+G[5])/z|0;let g=0;if(u>=0&&e>=0&&u<w&&e<h){const p=(e*w+u)*4;g=.35*d[p]+.5*d[p+1]+.15*d[p+2]}s+=g;v+=g*g;c+=g*t}v-=s*s/P.length;return v>0?c/Math.sqrt(v*pv):0};
+  let seed=1;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+  for(const g of groups.slice(0,3)){
+    if(g.s<60*60)break;
+    const far=new Array(180).fill(null);for(const q of g.c){const x=q%w-g.x,y=(q/w|0)-g.y,a=Math.floor((Math.atan2(y,x)/Math.PI+1)*90)%180,r=Math.hypot(x,y);if(!far[a]||r>far[a][2])far[a]=[q%w+.5,(q/w|0)+.5,r]}
+    const E=far.filter(Boolean);if(E.length<60)continue;
+    const inl=(e,k)=>{const c=Math.cos(e.t),s=Math.sin(e.t);return E.filter(p=>{const x=p[0]-e.x,y=p[1]-e.y,r=Math.hypot((x*c+y*s)/e.a,(y*c-x*s)/e.b);return Math.abs(r-1)*Math.min(e.a,e.b)<k})};
+    let top=[];for(let i=0;i<250;i++){const s=[];while(s.length<6)s.push(E[rnd()*E.length|0]);const e=conic(s);if(!e||Math.max(e.a,e.b)>w+h||Math.min(e.a,e.b)<.25*Math.max(e.a,e.b))continue;const k=inl(e,2);if(k.length>top.length)top=k}
+    if(top.length<45)continue;let e=conic(top);if(!e)continue;const k2=inl(e,2);e=k2.length>45&&conic(k2)||e;
+    const c=Math.cos(e.t),s=Math.sin(e.t),A=[e.a*c*c+e.b*s*s,(e.a-e.b)*c*s,e.x,(e.a-e.b)*c*s,e.a*s*s+e.b*c*c,e.y,0,0,1],tries=[];
+    for(let b=0;b<.65;b+=.08)for(let j=0;j<(b?16:1);j++){const p=j*Math.PI/8,C=Math.cos(p),S=Math.sin(p),q=Math.sqrt(1-b*b);
+      const B=[C*C+q*S*S,(1-q)*C*S,b*C,(1-q)*C*S,S*S+q*C*C,b*S,b*C,b*S,1];
+      for(let o=-24;o<=24;o+=6){const O=Math.cos(o*Math.PI/180),Q=Math.sin(o*Math.PI/180),G=mul(mul(A,B),[O,-Q,0,Q,O,0,0,0,1]);tries.push([corr(G),G])}}
+    tries.sort((a,b)=>b[0]-a[0]);
+    for(const [v,G0] of tries.slice(0,3)){if(v<.35)break;const G=register(boardTpl,im,G0,1);if(!G)continue;const r=corr(G);if(r>.62&&(!best||r>best.score))best={G,score:r}}
+    if(best)break;
+  }
+  if(best){const z=2**f;best.G=best.G.map((v,i)=>i<6?v*z:v)}
+  return best;
 }
 {
 const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -338,10 +440,29 @@ function commit(){
 function nextLeg(){S.first=(S.first+1)%S.players.length;S.cur=S.first;S.win=null;S.darts=[];S.players.forEach(p=>p.left=S.start);msg='';draw()}
 function undo(){
   if(S.darts.length){S.darts=[];photo=null;msg='Darts cleared'}
-  else if(S.hist.length){const h=S.hist,o=JSON.parse(h.pop());o.hist=h;o.voice=S.voice;S=o;msg='Last visit restored. Correct it and enter again.'}
+  else if(S.hist.length){const h=S.hist,o=JSON.parse(h.pop());o.hist=h;o.voice=S.voice;o.beep=S.beep;o.darts.forEach(d=>delete d.auto);S=o;msg='Last visit restored. Correct it and enter again.'}
   if(live.on&&live.phase==='throw'&&!S.darts.length) live.base=null;
   draw();
 }
+
+const check=d=>!d.ok&&(d.sure===false||scoreAt(d.x,d.y).close);
+let fixI=0,fixM=1;
+function openFix(i){
+  fixI=i;const s=scoreAt(S.darts[i].x,S.darts[i].y);fixM=s.n>0&&s.n<=20?s.m:1;$('fixH').textContent=`Dart ${i+1} was`;drawFix();if(!$('fixDlg').open)$('fixDlg').showModal();
+}
+function drawFix(){$('mult').innerHTML=['Single','Double','Treble'].map((t,i)=>`<button data-m="${i+1}" aria-pressed="${fixM===i+1}">${t}</button>`).join('')}
+function setFix(n,m){
+  let r=m===2?166:m===3?103:134,a=ORDER.indexOf(n)*18*Math.PI/180;if(n===25){r=m===2?0:11;a=0}if(!n){r=204;a=Math.PI}
+  S.darts[fixI]={...S.darts[fixI],x:Math.sin(a)*r/MM,y:-Math.cos(a)*r/MM,sure:true,ok:1};msg='';$('fixDlg').close();draw();
+}
+$('mult').onclick=e=>{const b=e.target.closest('[data-m]');if(b){fixM=+b.dataset.m;drawFix()}};
+$('nums').innerHTML=Array.from({length:20},(_,i)=>`<button data-n="${20-i}">${20-i}</button>`).join('');
+$('nums').onclick=e=>{const b=e.target.closest('[data-n]');if(b)setFix(+b.dataset.n,fixM)};
+$('fixMiss').onclick=()=>setFix(0,0);$('fix25').onclick=()=>setFix(25,1);$('fixBull').onclick=()=>setFix(25,2);
+$('fixDel').onclick=()=>{S.darts.splice(fixI,1);$('fixDlg').close();draw()};
+let ac=null;
+function unlock(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}}
+function beep(n=1,hz=880){if(S.beep===false||!ac)return;try{for(let i=0;i<n;i++){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.18;o.frequency.value=hz;g.gain.setValueAtTime(.35,t);g.gain.exponentialRampToValueAtTime(.001,t+.14);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.15)}}catch(e){}}
 
 /* ---- board drawing ---- */
 const cv=$('board'),cx=cv.getContext('2d'); let face=null,faceW=0;
@@ -382,12 +503,12 @@ function draw(){
   const v=visit(),many=S.players.length>2;
   $('players').className=many?'many':'';
   $('players').innerHTML=S.players.map((p,i)=>`<div class="pl${i===S.cur?' on':''}"><b>${esc(p.name)}</b><strong>${i===S.cur&&S.darts.length&&S.win===null?(v.bust?p.left:v.left):p.left}</strong><small>${p.legs} ${p.legs===1?'leg':'legs'}, avg ${p.thrown?(p.scored/p.thrown*3).toFixed(1):'0.0'}</small></div>`).join('');
-  $('darts').innerHTML=[0,1,2].map(i=>{const d=S.darts[i];if(!d)return `<button disabled aria-label="Dart ${i+1} not thrown">–</button>`;const s=scoreAt(d.x,d.y);return `<button data-i="${i}" class="${s.close?'check':''}" aria-label="Remove dart ${i+1}, ${s.t}">${s.t}<span aria-hidden="true" style="font-size:18px;opacity:.7">×</span></button>`}).join('')+`<output>${v.bust?'Bust':v.total}</output>`;
+  $('darts').innerHTML=[0,1,2].map(i=>{const d=S.darts[i];if(!d)return `<button disabled aria-label="Dart ${i+1} not thrown">–</button>`;const s=scoreAt(d.x,d.y);return `<button data-i="${i}" class="${check(d)?'check':''}" aria-label="Correct dart ${i+1}, ${s.t}">${s.t}</button>`}).join('')+`<output>${v.bust?'Bust':v.total}</output>`;
   let t=msg;
   if(S.win!==null) t=S.players[S.win].name+' wins the leg';
   else if(v.won) t='Checkout. Enter to confirm.';
   else if(v.bust) t='Bust. Enter to confirm.';
-  else if(S.darts.some(d=>scoreAt(d.x,d.y).close)) t='Within 2 mm of a wire. Check the outlined dart.';
+  else if(S.darts.some(check)) t='Not sure about the outlined dart. Tap its score to correct it.';
   else if(S.darts.length<3){const c=checkout(v.left,3-S.darts.length,S.dbl); if(c) t='Checkout: '+c.join(', '); else if(S.darts.length) t=''}
   if(!t) t=live.on?live.note:cam?'Throw three darts, then photograph them':'Tap the board to score, or set up the camera';
   $('status').textContent=t;
@@ -409,9 +530,9 @@ cv.onpointerdown=e=>{
   if(b===null){if(visit().over)return; S.darts.push({x,y});b=S.darts.length-1}
   drag={i:b,x,y,ox:S.darts[b].x,oy:S.darts[b].y};cv.setPointerCapture(e.pointerId);msg='';draw();
 };
-cv.onpointermove=e=>{if(!drag||!S.darts[drag.i])return;const [x,y]=pos(e);S.darts[drag.i]={x:drag.ox+(x-drag.x)*.5,y:drag.oy+(y-drag.y)*.5};draw()};
+cv.onpointermove=e=>{if(!drag||!S.darts[drag.i])return;const [x,y]=pos(e);S.darts[drag.i]={...S.darts[drag.i],sure:true,x:drag.ox+(x-drag.x)*.5,y:drag.oy+(y-drag.y)*.5};draw()};
 cv.onpointerup=cv.onpointercancel=()=>{drag=null};
-$('darts').onclick=e=>{const b=e.target.closest('[data-i]');if(b){S.darts.splice(+b.dataset.i,1);draw()}};
+$('darts').onclick=e=>{const b=e.target.closest('[data-i]');if(b)openFix(+b.dataset.i)};
 $('miss').onclick=()=>{S.darts.push({x:0,y:1.2});msg='';draw()};
 $('enter').onclick=()=>{const w=S.win!==null;commit();if(live.on&&!w)live.phase=live.clear?'throw':'pull'};
 $('undo').onclick=undo; $('view').onclick=()=>{showPhoto=!showPhoto;draw()};
@@ -435,33 +556,66 @@ const LBL=['20 | 1','6 | 10','3 | 19','11 | 14'], cc=$('cal'),cq=cc.getContext('
 const LINE=$('calP').textContent;
 let aiming=false;
 function stage(aim){
-  aiming=aim;$('s1').hidden=true;$('s2').hidden=false;$('aimRow').hidden=!aim;$('lineRows').hidden=aim;$('calMsg').textContent='';$('camDlg').scrollTop=0;
+  aiming=aim;$('s1').hidden=true;$('s2').hidden=false;$('aimRow').hidden=$('aimMsg').hidden=!aim;$('lineRows').hidden=aim;$('calMsg').textContent='';$('camDlg').scrollTop=0;
   $('calH').textContent=aim?'Aim the camera':'Line up the wires';
-  $('calP').textContent=aim?'Put the phone in its stand. Get the whole board and the numbers in view, with no darts in it. Then freeze the picture.':LINE+' Do not move the phone from now on.';
+  $('calP').textContent=aim?'Lean the phone so the whole board and its numbers are in view, with no darts in it. Then take your hands off.':LINE+' Do not move the phone.';
 }
+const tiny=document.createElement('canvas');tiny.width=tiny.height=48;const tq=tiny.getContext('2d',{willReadFrequently:true});
 function aim(){
-  stage(true);hold=null;
+  stage(true);hold=null;const id=aim.id=(aim.id||0)+1;let G=null,prev=null,calm=0,scan=0,last=-1;
+  const run=()=>aiming&&aim.id===id&&$('camDlg').open&&stream;
   const f=()=>{
-    if(!aiming||!$('camDlg').open||!stream)return;
+    if(!run())return;
     if(vid.paused)vid.play().catch(()=>{});
-    if(vid.videoWidth){const k=Math.min(1,960/Math.max(vid.videoWidth,vid.videoHeight)),w=Math.round(vid.videoWidth*k),h=Math.round(vid.videoHeight*k);if(cc.width!==w||cc.height!==h){cc.width=w;cc.height=h}cq.drawImage(vid,0,0,w,h)}
+    if(vid.videoWidth){
+      const k=Math.min(1,960/Math.max(vid.videoWidth,vid.videoHeight)),w=Math.round(vid.videoWidth*k),h=Math.round(vid.videoHeight*k);
+      if(cc.width!==w||cc.height!==h){cc.width=w;cc.height=h;G=null}
+      cq.drawImage(vid,0,0,w,h);if(G)drawWires(G,w/(cc.clientWidth||360));
+    }
     requestAnimationFrame(f);
-  };f();
+  };
+  const t=()=>{
+    if(!run())return;
+    if(vid.videoWidth&&!document.hidden){
+      tq.drawImage(vid,0,0,48,48);const d=tq.getImageData(0,0,48,48).data;let m=0;
+      if(prev)for(let p=0;p<d.length;p+=4)if(Math.abs(d[p+1]-prev[p+1])>16)m++;
+      const still=prev&&m<70;prev=d;const now=performance.now();
+      if(!still){calm=now;if(m>250)G=null}
+      if(!G&&now-scan>250){
+        const img=grab(vid,vid.videoWidth,vid.videoHeight,960),r=findBoard(img);scan=performance.now();prev=null;
+        if(r)G=r.G;calm=performance.now();
+        $('aimMsg').textContent=r?'Board found':'Looking for the board';
+      }else if(G){
+        const left=Math.ceil(3-(now-calm)/1000);
+        $('aimMsg').textContent=still?`Board found. Starting in ${Math.max(1,left)}`:'Board found. Hands off the phone';
+        if(left!==last&&left>0&&still){last=left}
+        if(left<=0){
+          const img=grab(vid,vid.videoWidth,vid.videoHeight,1920),r=findBoard(img);
+          if(r){beep(2);useBoard(r.G,img,true);return}
+          G=null;
+        }
+      }
+    }
+    setTimeout(t,130);
+  };
+  f();t();
 }
-$('freeze').onclick=()=>{if(vid.videoWidth)openCal(grab(vid,vid.videoWidth,vid.videoHeight,1280),true)};
+function drawWires(G,f){
+  cq.strokeStyle='#50ffbe';cq.lineWidth=1.3*f;
+  for(const r of RINGS){cq.beginPath();for(let a=0;a<=360;a+=4){const p=apply(G,Math.cos(a*RAD)*r/MM,Math.sin(a*RAD)*r/MM);a?cq.lineTo(...p):cq.moveTo(...p)}cq.stroke()}
+  cq.beginPath();for(let i=0;i<20;i++){const a=(i*18-99)*RAD;cq.moveTo(...apply(G,Math.cos(a)*.094,Math.sin(a)*.094));cq.lineTo(...apply(G,Math.cos(a),Math.sin(a)))}cq.stroke();
+  cq.fillStyle='#50ffbe';cq.font=`700 ${17*f}px sans-serif`;cq.textAlign='center';cq.textBaseline='middle';cq.fillText('20',...apply(G,0,-.8));
+}
+$('freeze').onclick=()=>{if(vid.videoWidth)openCal(grab(vid,vid.videoWidth,vid.videoHeight,1920),true)};
 function openCal(img,isLive){
   still=img;stillC=toCanvas(img);calLive=isLive;const r=Math.min(img.width,img.height)*.38;
-  pts=cam&&cam.w===img.width&&cam.h===img.height?CAL.map(p=>apply(cam.G,...p)):CAL.map(([x,y])=>[img.width/2+x*r,img.height/2+y*r]);
-  stage(false);drawCal();
+  const F=findBoard(img);pts=F?CAL.map(p=>apply(F.G,...p)):CAL.map(([x,y])=>[img.width/2+x*r,img.height/2+y*r]);
+  stage(false);$('calMsg').textContent=F?'Board found. If the green lines sit on the wires, press Use this.':'';drawCal();
 }
 function drawCal(){
   const w=still.width,h=still.height,f=w/(cc.clientWidth||360);cc.width=w;cc.height=h;cq.drawImage(stillC,0,0);
   const G=homography(CAL,pts);
-  if(G){cq.strokeStyle='#50ffbe';cq.lineWidth=1.3*f;
-    for(const r of RINGS){cq.beginPath();for(let a=0;a<=360;a+=4){const p=apply(G,Math.cos(a*RAD)*r/MM,Math.sin(a*RAD)*r/MM);a?cq.lineTo(...p):cq.moveTo(...p)}cq.stroke()}
-    cq.beginPath();for(let i=0;i<20;i++){const a=(i*18-99)*RAD;cq.moveTo(...apply(G,Math.cos(a)*.094,Math.sin(a)*.094));cq.lineTo(...apply(G,Math.cos(a),Math.sin(a)))}cq.stroke();
-    cq.fillStyle='#50ffbe';cq.font=`700 ${17*f}px sans-serif`;cq.textAlign='center';cq.textBaseline='middle';cq.fillText('20',...apply(G,0,-.8));
-  }
+  if(G)drawWires(G,f);
   pts.forEach((p,i)=>{cq.lineWidth=3*f;cq.strokeStyle=hold&&hold.i===i?'#fff':'#d22b33';cq.beginPath();cq.arc(...p,13*f,0,7);cq.stroke();
     const q=[p[0]+(p[0]<w*.5?-1:1)*0,p[1]+(p[1]<h/2?-28:30)*f];cq.font=`700 ${14*f}px sans-serif`;const tw=cq.measureText(LBL[i]).width+12*f;const bx=Math.min(w-tw,Math.max(0,q[0]-tw/2)),by=Math.min(h-22*f,Math.max(0,q[1]-11*f));
     cq.fillStyle='#d22b33';cq.fillRect(bx,by,tw,22*f);cq.fillStyle='#fff';cq.textAlign='center';cq.textBaseline='middle';cq.fillText(LBL[i],bx+tw/2,by+11*f)});
@@ -485,25 +639,24 @@ $('snap').onclick=async()=>{
   else $('calMsg').textContent='Could not snap. Move the points closer to the wires and try again.';
   drawCal();
 };
-$('calOk').onclick=()=>{
-  const G=homography(CAL,pts);if(!G)return;
-  cam={G,w:still.width,h:still.height,ref:warp(still,G,SZ)};photo=null;showPhoto=false;
-  const front=Math.hypot(...cameraSide(G))<.08; msg=front?'The camera looks too straight on. Move it further to one side for reliable tips.':'';
-  $('camDlg').close();
-  if(calLive) startLoop(); else stopCam();
-  draw();
-};
+function useBoard(G,img,isLive){
+  cam={G,w:img.width,h:img.height,ref:warp(img,G,SZ)};photo=null;showPhoto=false;
+  msg=Math.hypot(...cameraSide(G))<.08?'The camera looks too straight on. Put it lower or further to the side.':'';
+  if(isLive) startLoop(); else stopCam();
+  $('camDlg').close();draw();
+}
+$('calOk').onclick=()=>{const G=homography(CAL,pts);if(G)useBoard(G,still,calLive)};
 
 /* ---- photo mode ---- */
 $('empty').onchange=async()=>{try{openCal(await readFile($('empty')),false)}catch(e){if(e.message==='bad')$('camMsg').textContent='That picture could not be opened. Try again.'}};
 $('shot').onchange=async()=>{
   try{
     const img=await readFile($('shot'));if(S.win!==null)return;$('status').textContent='Looking for darts';
-    if(img.width!==cam.w||img.height!==cam.h){msg='This photo has a different size or orientation. Hold the phone as before, or realign.';draw();return}
     await later(()=>{
-      let G=register(cam.ref,img,cam.G)||cam.G;const good=match(cam.ref,img,G);
-      if(good<.5){msg='The phone moved too far. Put it back or realign the camera.';draw();return}
-      const cur=warp(img,G,SZ),r=detect(cam.ref,cur,G);photo=toCanvas(cur);showPhoto=true;S.darts=r.darts.map(({x,y})=>({x,y}));
+      const same=img.width===cam.w&&img.height===cam.h;let G=same&&register(cam.ref,img,cam.G)||cam.G,good=same?match(cam.ref,img,G):-1;
+      if(good<.75){const F=findBoard(img),g=F&&(register(cam.ref,img,F.G)||F.G),q=g?match(cam.ref,img,g):-1;if(q>good){G=g;good=q}}
+      if(good<.5){msg='Could not find the board in that photo. Try again with the whole board in view.';draw();return}
+      const cur=warp(img,G,SZ),r=detect(cam.ref,cur,G);photo=toCanvas(cur);showPhoto=true;S.darts=r.darts.map(({x,y,sure})=>({x,y,sure}));
       const n=S.darts.length;msg=n===3?'Check the darts, then enter the score':n?`Found ${n}. Tap the board to add a dart.`:'No darts found. Tap the board to add them.';draw();
       if(n<3) $('status').textContent=msg;
     });
@@ -513,9 +666,9 @@ $('shot').onchange=async()=>{
 /* ---- live mode ---- */
 const vid=$('vid');let stream=null,lock=null;
 const live={on:false,phase:'throw',base:null,prev:null,quiet:0,note:'Throw when ready'};
-async function startCam(){
+async function startCam(pick={facingMode:{ideal:'environment'}}){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw new Error('blocked');
-  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
+  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{...pick,width:{ideal:1920},height:{ideal:1080}}});
   vid.srcObject=stream;await vid.play();
   for(let i=0;i<40&&!vid.videoWidth;i++) await new Promise(r=>setTimeout(r,50));
   await new Promise(r=>setTimeout(r,700)); // let exposure settle
@@ -524,32 +677,38 @@ function stopCam(){live.on=false;if(stream)stream.getTracks().forEach(t=>t.stop(
 const keepAwake=async()=>{try{lock=await navigator.wakeLock.request('screen')}catch(e){}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&live.on){keepAwake();vid.play().catch(()=>{})}});
 $('liveBtn').onclick=async()=>{
+  unlock();
   $('camMsg').textContent='Opening the camera';
-  try{if(!stream)await startCam();$('camMsg').textContent='';aim()}
+  try{if(!stream)await startCam();$('camMsg').textContent='';aim();findLens()}
   catch(e){stopCam();
     $('camMsg').textContent=framed||e.message==='blocked'?'Live video is blocked on this page. Use a photo here, or open the app from its own https address.':'No camera access. Allow the camera for this site in your browser settings, then try again.'}
 };
-function startLoop(){Object.assign(live,{on:true,phase:S.darts.length?'pull':'throw',base:cam.ref,empty:cam.ref,clear:true,prev:null,quiet:0,note:'Throw when ready'});keepAwake();clearTimeout(live.t);loop()}
+let wide=null;
+async function findLens(){try{const c=stream.getVideoTracks()[0].getSettings().deviceId;wide=(await navigator.mediaDevices.enumerateDevices()).find(d=>d.kind==='videoinput'&&/ultra/i.test(d.label)&&!/front|voor/i.test(d.label)&&d.deviceId!==c)||null;$('lens').hidden=!wide}catch(e){$('lens').hidden=true}}
+$('lens').onclick=async()=>{const id=wide.deviceId;stopCam();try{await startCam({deviceId:{exact:id}});$('lens').hidden=true;aim()}catch(e){$('s1').hidden=false;$('s2').hidden=true;aiming=false;$('camMsg').textContent='That lens did not open. Press Open camera again.'}};
+function startLoop(){Object.assign(live,{on:true,phase:S.darts.length?'pull':'throw',base:cam.ref,empty:cam.ref,clear:true,prev:null,quiet:0,lost:false,note:'Throw when ready'});keepAwake();clearTimeout(live.t);loop()}
 function loop(){
   if(!live.on) return; const t=performance.now();
-  if(!$('camDlg').open&&!$('gameDlg').open&&!document.hidden&&vid.videoWidth)try{tick()}catch(e){console.error(e)}
+  if(!$('camDlg').open&&!$('gameDlg').open&&!$('fixDlg').open&&!document.hidden&&vid.videoWidth)try{tick()}catch(e){console.error(e)}
   live.t=setTimeout(loop,Math.max(60,170-(performance.now()-t)));
 }
 function tick(){
-  const img=grab(vid,vid.videoWidth,vid.videoHeight,1280);
+  const img=grab(vid,vid.videoWidth,vid.videoHeight,1920);
   if(img.width!==cam.w||img.height!==cam.h){live.note='The phone was turned. Turn it back or realign.';$('status').textContent=live.note;return}
   const n=176,s=warp(img,cam.G,n);let moved=0;
   if(live.prev)for(let p=0;p<n*n*4;p+=4)if(Math.abs(s.data[p]-live.prev.data[p])+Math.abs(s.data[p+1]-live.prev.data[p+1])+Math.abs(s.data[p+2]-live.prev.data[p+2])>70)moved++;
   live.prev=s;
   if(moved>30){live.quiet=0;return}
   if(++live.quiet===3) look(img);
+  else if(live.quiet>3&&live.lost&&live.quiet%12===0) look(img);
 }
 function look(img){
-  let cur=warp(img,cam.G,SZ),E=detect(live.empty,cur,cam.G,0);
+  const g0=register(live.empty,img,cam.G,1.12,[[176,6],[352,5]]);if(g0)cam.G=g0; // a leaning phone creeps, so line up every time
+  let cur=warp(img,cam.G,SZ),E=detect(live.empty,cur,cam.G,0);live.lost=false;
   if(E.area>.1*SZ*SZ){ // a person in view, or a knocked phone
-    const g=register(live.empty,img,cam.G);
+    const F=findBoard(img),g=F&&(register(live.empty,img,F.G)||F.G);
     if(g){const c2=warp(img,g,SZ),e2=detect(live.empty,c2,g,0);if(e2.area<E.area*.5){cam.G=g;cur=c2;E=e2}}
-    if(E.area>.1*SZ*SZ){live.note='View blocked or phone moved';if(!S.darts.length){msg='';draw()}return}
+    if(E.area>.1*SZ*SZ){live.lost=true;live.note=F?'Waiting for a clear view':'Board not in view. Lean the phone back so it sees the whole board.';msg='';if(!S.darts.length)draw();else $('status').textContent=live.note;return}
   }
   const clear=live.clear=E.area<200;
   if(live.phase==='pull'){
@@ -566,7 +725,7 @@ function look(img){
   if(gone>D.area*.65){live.phase='pull';return}
   if(!D.darts.length) return;
   if(visit().over) return;
-  const {x,y}=D.darts[0];S.darts.push({x,y,auto:1});live.base=cur;photo=toCanvas(cur);msg='';
+  const {x,y,sure}=D.darts[0];S.darts.push({x,y,sure,auto:1});beep(1,sure===false?440:880);live.base=cur;photo=toCanvas(cur);msg='';
   say(scoreAt(x,y).t.replace(/^T/,'Treble ').replace(/^D/,'Double '));
   if(visit().over){live.phase='pull';live.note='Pull your darts'}
   draw();
@@ -574,15 +733,15 @@ function look(img){
 
 /* ---- dialogs ---- */
 let framed=true;try{framed=self!==top}catch(e){}
-if(framed){$('liveBtn').parentNode.hidden=true;$('emptyLbl').classList.add('go');$('camMsg').textContent=FRAME}
+if(framed){$('liveBtn').parentNode.hidden=true;$('emptyLbl').classList.add('go');$('emptyLbl').firstChild.data='Take photo of empty board';$('camMsg').textContent=FRAME}
 $('camBtn').onclick=()=>{if(live.on){stopCam();msg='Camera stopped';draw();return}$('s1').hidden=false;$('s2').hidden=true;$('camMsg').textContent=framed?FRAME:'';$('camDlg').showModal()};
 $('back').onclick=()=>{if(calLive&&stream)return aim();$('s1').hidden=false;$('s2').hidden=true};
 $('camDlg').addEventListener('close',()=>{aiming=false;if(stream&&!live.on)stopCam()});
 document.querySelectorAll('.x').forEach(b=>b.onclick=()=>b.closest('dialog').close());
-$('newBtn').onclick=()=>{[0,1,2,3].forEach(i=>$('n'+i).value=S.players[i]?S.players[i].name:'');$('start').value=S.start;$('dbl').checked=S.dbl;$('voice').checked=S.voice;$('gameDlg').showModal()};
+$('newBtn').onclick=()=>{[0,1,2,3].forEach(i=>$('n'+i).value=S.players[i]?S.players[i].name:'');$('start').value=S.start;$('dbl').checked=S.dbl;$('voice').checked=S.voice;$('beep').checked=S.beep!==false;$('gameDlg').showModal()};
 $('begin').onclick=()=>{
   let n=[0,1,2,3].map(i=>$('n'+i).value.trim()).filter(Boolean);if(!n.length)n=['Player 1'];
-  S=fresh(n,+$('start').value,$('dbl').checked,$('voice').checked);photo=null;showPhoto=false;msg='';if(live.on)live.phase=live.clear?'throw':'pull';
+  S=fresh(n,+$('start').value,$('dbl').checked,$('voice').checked);S.beep=$('beep').checked;photo=null;showPhoto=false;msg='';if(live.on)live.phase=live.clear?'throw':'pull';
   $('gameDlg').close();say('Game on');draw();
 };
 const ro=new ResizeObserver(()=>drawBoard());ro.observe(cv);
